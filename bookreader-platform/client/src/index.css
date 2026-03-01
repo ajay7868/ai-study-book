@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* Smooth scrolling */
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Prevent horizontal overflow on mobile */
+body {
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* Safe area for notched devices (iPhone X+) */
+#root {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Touch targets - minimum 44px on mobile */
+@media (max-width: 768px) {
+  button, a, input, select, textarea {
+    min-height: 44px;
+  }
+  input, select, textarea {
+    font-size: 16px; /* Prevents iOS zoom on focus */
+  }
+}
+
+/* Reader-specific styles */
+.reader-container {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+/* Mobile table scroll indicator */
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Tap highlight removal on mobile */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media print {
+  .reader-container {
+    display: none !important;
+  }
+  body::after {
+    content: 'Printing is disabled for this content.';
+    display: block;
+    text-align: center;
+    padding: 50px;
+    font-size: 24px;
+  }
+}

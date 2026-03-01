@@ -1,0 +1,19 @@
+import api from './axiosInstance';
+
+export const askQuestion = (bookId, pageNumber, question) =>
+  api.post('/ai/ask', { bookId, pageNumber, question });
+
+export const summarizePage = (bookId, pageNumber) =>
+  api.post('/ai/summarize', { bookId, pageNumber });
+
+export const generateQuiz = (bookId, pageNumber, count = 5) =>
+  api.post('/ai/quiz', { bookId, pageNumber, count });
+
+export const generateFlashcards = (bookId, pageNumber, count = 5) =>
+  api.post('/ai/flashcards', { bookId, pageNumber, count });
+
+export const explainConcept = (bookId, concept) =>
+  api.post('/ai/explain', { bookId, concept });
+
+export const translatePage = (bookId, pageNumber) =>
+  api.post('/ai/translate', { bookId, pageNumber });

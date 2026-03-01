@@ -1,0 +1,305 @@
+const Vendor = require('../models/Vendor');
+const Otp = require('../models/Otp');
+const Book = require('../models/Book');
+const Order = require('../models/Order');
+const VendorPayout = require('../models/VendorPayout');
+const ApiError = require('../utils/ApiError');
+const ApiResponse = require('../utils/ApiResponse');
+const asyncHandler = require('../utils/asyncHandler');
+const { generateToken } = require('../services/tokenService');
+const { generateOtp, sendOtpSms } = require('../services/otpService');
+const { getPageCount } = require('../services/pdfService');
+
+// ============ AUTH ============
+
+// @desc    Vendor registration
+// @route   POST /api/vendor/register
+const register = asyncHandler(async (req, res) => {
+  const { email, password, name, phone, businessName, businessType, description, website } = req.body;
+
+  if (!email || !password || !name || !businessName) {
+    throw new ApiError(400, 'Email, password, name, and business name are required');
+  }
+
+  const existing = await Vendor.findOne({ email });
+  if (existing) throw new ApiError(400, 'Email already registered');
+
+  const vendor = await Vendor.create({
+    email, password, name, phone, businessName,
+    businessType: businessType || 'author',
+    description, website,
+    status: 'pending',
+  });
+
+  res.status(201).json(new ApiResponse(201, {
+    vendor: { id: vendor._id, email: vendor.email, name: vendor.name, status: vendor.status },
+  }, 'Registration submitted. You will be notified once approved.'));
+});
+
+// Helper: validate vendor status and return token
+const validateAndLogin = (vendor) => {
+  if (vendor.status === 'pending') {
+    throw new ApiError(403, 'Your account is pending approval. Please wait for admin review.');
+  }
+  if (vendor.status === 'rejected') {
+    throw new ApiError(403, `Your account was rejected. Reason: ${vendor.rejectionReason || 'Not specified'}`);
+  }
+  if (vendor.status === 'suspended') {
+    throw new ApiError(403, 'Your account has been suspended. Contact support.');
+  }
+
+  const token = generateToken({ id: vendor._id, role: 'vendor' });
+  return {
+    token,
+    vendor: {
+      id: vendor._id, email: vendor.email, name: vendor.name,
+      businessName: vendor.businessName, status: vendor.status,
+    },
+  };
+};
+
+// @desc    Vendor login with email + password
+// @route   POST /api/vendor/login
+const login = asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) throw new ApiError(400, 'Email and password are required');
+
+  const vendor = await Vendor.findOne({ email: email.toLowerCase() }).select('+password');
+  if (!vendor) throw new ApiError(401, 'Invalid email or password');
+
+  const isMatch = await vendor.comparePassword(password);
+  if (!isMatch) throw new ApiError(401, 'Invalid email or password');
+
+  const data = validateAndLogin(vendor);
+  res.status(200).json(new ApiResponse(200, data));
+});
+
+// @desc    Send OTP for vendor mobile login
+// @route   POST /api/vendor/send-otp
+const sendLoginOtp = asyncHandler(async (req, res) => {
+  const { phone } = req.body;
+
+  if (!phone) throw new ApiError(400, 'Phone number is required');
+
+  const formattedPhone = phone.startsWith('+') ? phone : `+91${phone}`;
+
+  // Check vendor exists with this phone
+  const vendor = await Vendor.findOne({ phone: formattedPhone });
+  if (!vendor) {
+    throw new ApiError(404, 'No vendor account found with this mobile number. Please register first.');
+  }
+
+  // Delete existing OTPs
+  await Otp.deleteMany({ phone: formattedPhone });
+
+  const otp = generateOtp();
+
+  await new Otp({
+    phone: formattedPhone,
+    otp,
+    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+  }).save();
+
+  await sendOtpSms(formattedPhone, otp);
+
+  res.status(200).json(new ApiResponse(200, { phone: formattedPhone }, 'OTP sent successfully'));
+});
+
+// @desc    Verify OTP for vendor mobile login
+// @route   POST /api/vendor/verify-otp
+const verifyLoginOtp = asyncHandler(async (req, res) => {
+  const { phone, otp } = req.body;
+
+  if (!phone || !otp) throw new ApiError(400, 'Phone and OTP are required');
+
+  const formattedPhone = phone.startsWith('+') ? phone : `+91${phone}`;
+
+  const otpDoc = await Otp.findOne({
+    phone: formattedPhone,
+    isVerified: false,
+    expiresAt: { $gt: new Date() },
+  }).sort({ createdAt: -1 });
+
+  if (!otpDoc) throw new ApiError(400, 'OTP expired or not found. Request a new one.');
+
+  if (otpDoc.attempts >= 3) {
+    await Otp.deleteOne({ _id: otpDoc._id });
+    throw new ApiError(400, 'Maximum attempts exceeded. Request a new OTP.');
+  }
+
+  const isValid = await otpDoc.compareOtp(otp);
+  if (!isValid) {
+    otpDoc.attempts += 1;
+    await otpDoc.save();
+    throw new ApiError(400, `Invalid OTP. ${3 - otpDoc.attempts} attempts remaining.`);
+  }
+
+  otpDoc.isVerified = true;
+  await otpDoc.save();
+
+  const vendor = await Vendor.findOne({ phone: formattedPhone });
+  if (!vendor) throw new ApiError(404, 'Vendor not found');
+
+  const data = validateAndLogin(vendor);
+  res.status(200).json(new ApiResponse(200, data, 'Login successful'));
+});
+
+// @desc    Get vendor profile
+// @route   GET /api/vendor/me
+const getMe = asyncHandler(async (req, res) => {
+  const vendor = await Vendor.findById(req.user.id).select('-password');
+  if (!vendor) throw new ApiError(404, 'Vendor not found');
+  res.status(200).json(new ApiResponse(200, { vendor }));
+});
+
+// @desc    Update vendor profile
+// @route   PUT /api/vendor/me
+const updateMe = asyncHandler(async (req, res) => {
+  const { name, phone, businessName, description, website, bankDetails } = req.body;
+  const update = {};
+  if (name) update.name = name;
+  if (phone) update.phone = phone;
+  if (businessName) update.businessName = businessName;
+  if (description !== undefined) update.description = description;
+  if (website !== undefined) update.website = website;
+  if (bankDetails) update.bankDetails = bankDetails;
+
+  const vendor = await Vendor.findByIdAndUpdate(req.user.id, update, { new: true }).select('-password');
+  res.status(200).json(new ApiResponse(200, { vendor }, 'Profile updated'));
+});
+
+// ============ VENDOR BOOKS ============
+
+// @desc    Get vendor's books
+// @route   GET /api/vendor/books
+const getMyBooks = asyncHandler(async (req, res) => {
+  const { page = 1, limit = 20 } = req.query;
+  const pageNum = Math.max(1, parseInt(page));
+  const limitNum = Math.min(50, Math.max(1, parseInt(limit)));
+
+  const [books, total] = await Promise.all([
+    Book.find({ vendor: req.user.id })
+      .populate('category', 'name')
+      .select('-pdfFile')
+      .sort({ createdAt: -1 })
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum),
+    Book.countDocuments({ vendor: req.user.id }),
+  ]);
+
+  res.status(200).json(new ApiResponse(200, {
+    books,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  }));
+});
+
+// @desc    Upload a book (vendor)
+// @route   POST /api/vendor/books
+const uploadBook = asyncHandler(async (req, res) => {
+  const { title, author, description, category, isFree, price, previewPages } = req.body;
+
+  if (!req.files || !req.files.pdfFile) throw new ApiError(400, 'PDF file is required');
+
+  const pdfFile = req.files.pdfFile[0];
+  const coverImage = req.files.coverImage ? req.files.coverImage[0] : null;
+  const totalPages = await getPageCount(pdfFile.path);
+
+  const book = await Book.create({
+    title, author: author || req.user.name, description, category,
+    pdfFile: pdfFile.path,
+    coverImage: coverImage ? `covers/${coverImage.filename}` : '',
+    totalPages,
+    previewPages: previewPages || 5,
+    isFree: isFree === 'true',
+    price: isFree === 'true' ? 0 : parseInt(price) || 0,
+    vendor: req.user.id,
+    approvalStatus: 'pending', // Needs admin approval
+    isPublished: false, // Not live until approved
+  });
+
+  // Update vendor book count
+  await Vendor.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: 1 } });
+
+  res.status(201).json(new ApiResponse(201, { book }, 'Book uploaded. Pending admin approval.'));
+});
+
+// @desc    Update vendor's book
+// @route   PUT /api/vendor/books/:id
+const updateMyBook = asyncHandler(async (req, res) => {
+  const book = await Book.findOne({ _id: req.params.id, vendor: req.user.id });
+  if (!book) throw new ApiError(404, 'Book not found or not yours');
+
+  const { title, author, description, category, isFree, price, previewPages } = req.body;
+  if (title) book.title = title;
+  if (author) book.author = author;
+  if (description !== undefined) book.description = description;
+  if (category) book.category = category;
+  if (isFree !== undefined) book.isFree = isFree === 'true';
+  if (price !== undefined) book.price = parseInt(price) || 0;
+  if (previewPages) book.previewPages = parseInt(previewPages) || 5;
+
+  if (req.files && req.files.coverImage) {
+    book.coverImage = `covers/${req.files.coverImage[0].filename}`;
+  }
+
+  await book.save();
+  res.status(200).json(new ApiResponse(200, { book }, 'Book updated'));
+});
+
+// @desc    Delete vendor's book
+// @route   DELETE /api/vendor/books/:id
+const deleteMyBook = asyncHandler(async (req, res) => {
+  const book = await Book.findOneAndDelete({ _id: req.params.id, vendor: req.user.id });
+  if (!book) throw new ApiError(404, 'Book not found or not yours');
+  await Vendor.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: -1 } });
+  res.status(200).json(new ApiResponse(200, null, 'Book deleted'));
+});
+
+// ============ DASHBOARD ============
+
+// @desc    Vendor dashboard stats
+// @route   GET /api/vendor/dashboard
+const getDashboard = asyncHandler(async (req, res) => {
+  const vendorId = req.user.id;
+
+  const [vendor, recentOrders, bookCount] = await Promise.all([
+    Vendor.findById(vendorId).select('totalSales totalEarnings totalPaidOut totalBooks commissionRate'),
+    Order.find({ vendor: vendorId, status: 'paid' })
+      .populate('book', 'title')
+      .populate('user', 'name phone')
+      .sort({ paidAt: -1 })
+      .limit(10),
+    Book.countDocuments({ vendor: vendorId }),
+  ]);
+
+  const pendingPayout = vendor.totalEarnings - vendor.totalPaidOut;
+
+  res.status(200).json(new ApiResponse(200, {
+    stats: {
+      totalBooks: bookCount,
+      totalSales: vendor.totalSales,
+      totalEarnings: vendor.totalEarnings,
+      totalPaidOut: vendor.totalPaidOut,
+      pendingPayout,
+      commissionRate: vendor.commissionRate,
+    },
+    recentOrders,
+  }));
+});
+
+// @desc    Vendor payout history
+// @route   GET /api/vendor/payouts
+const getPayouts = asyncHandler(async (req, res) => {
+  const payouts = await VendorPayout.find({ vendor: req.user.id })
+    .sort({ createdAt: -1 })
+    .limit(50);
+  res.status(200).json(new ApiResponse(200, { payouts }));
+});
+
+module.exports = {
+  register, login, sendLoginOtp, verifyLoginOtp,
+  getMe, updateMe,
+  getMyBooks, uploadBook, updateMyBook, deleteMyBook,
+  getDashboard, getPayouts,
+};

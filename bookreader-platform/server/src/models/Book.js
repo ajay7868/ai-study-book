@@ -1,0 +1,110 @@
+const mongoose = require('mongoose');
+const slugify = require('slugify');
+
+const bookSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: [true, 'Book title is required'],
+      trim: true,
+      maxlength: [200, 'Title cannot exceed 200 characters'],
+    },
+    slug: {
+      type: String,
+      unique: true,
+      lowercase: true,
+    },
+    author: {
+      type: String,
+      required: [true, 'Author name is required'],
+      trim: true,
+      maxlength: [100, 'Author name cannot exceed 100 characters'],
+    },
+    description: {
+      type: String,
+      default: '',
+      maxlength: [2000, 'Description cannot exceed 2000 characters'],
+    },
+    category: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Category',
+      required: [true, 'Category is required'],
+    },
+    coverImage: {
+      type: String,
+      default: '',
+    },
+    pdfFile: {
+      type: String,
+      required: [true, 'PDF file is required'],
+    },
+    totalPages: {
+      type: Number,
+      default: 0,
+    },
+    previewPages: {
+      type: Number,
+      default: 5,
+      min: [1, 'Preview pages must be at least 1'],
+    },
+    isFree: {
+      type: Boolean,
+      default: false,
+    },
+    price: {
+      type: Number,
+      default: 0,
+      min: [0, 'Price cannot be negative'],
+    },
+    isPublished: {
+      type: Boolean,
+      default: true,
+    },
+    averageRating: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+    },
+    totalReviews: {
+      type: Number,
+      default: 0,
+    },
+    vendor: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Vendor',
+      default: null, // null = platform-owned book (admin uploaded)
+    },
+    approvalStatus: {
+      type: String,
+      enum: ['approved', 'pending', 'rejected'],
+      default: 'approved', // Admin books auto-approved
+    },
+  },
+  { timestamps: true }
+);
+
+// Auto-generate slug from title + author
+bookSchema.pre('validate', async function () {
+  if (this.isModified('title') || !this.slug) {
+    let baseSlug = slugify(`${this.title} ${this.author}`, { lower: true, strict: true });
+    let slug = baseSlug;
+    let counter = 1;
+
+    // Handle duplicates
+    const Book = mongoose.model('Book');
+    while (await Book.findOne({ slug, _id: { $ne: this._id } })) {
+      slug = `${baseSlug}-${counter}`;
+      counter++;
+    }
+    this.slug = slug;
+  }
+});
+
+// Text index for search
+bookSchema.index({ title: 'text', author: 'text', description: 'text' });
+bookSchema.index({ category: 1 });
+bookSchema.index({ isFree: 1 });
+bookSchema.index({ isPublished: 1 });
+
+module.exports = mongoose.model('Book', bookSchema);

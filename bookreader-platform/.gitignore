@@ -1,0 +1,9 @@
+node_modules/
+.env
+uploads/books/
+uploads/covers/
+uploads/renders/
+dist/
+build/
+.DS_Store
+*.log

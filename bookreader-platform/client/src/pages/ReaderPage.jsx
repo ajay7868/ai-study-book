@@ -1,0 +1,61 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { getBookReaderInfo } from '../api/readerApi';
+import { getProgress } from '../api/progressApi';
+import { useAuth } from '../context/AuthContext';
+import PdfReader from '../components/reader/PdfReader';
+import Loader from '../components/common/Loader';
+
+const ReaderPage = () => {
+  const { bookSlug } = useParams();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const [readerInfo, setReaderInfo] = useState(null);
+  const [realBookId, setRealBookId] = useState(null);
+  const [initialPage, setInitialPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchInfo = async () => {
+      try {
+        const infoRes = await getBookReaderInfo(bookSlug);
+        const data = infoRes.data.data;
+        setReaderInfo(data);
+        setRealBookId(data.bookId || bookSlug);
+
+        // Load saved progress if authenticated
+        if (isAuthenticated && data.bookId) {
+          try {
+            const progressRes = await getProgress(data.bookId);
+            const { lastPageRead } = progressRes.data.data.progress;
+            if (lastPageRead > 0) {
+              setInitialPage(lastPageRead);
+            }
+          } catch {
+            // No progress saved yet
+          }
+        }
+      } catch {
+        navigate('/books');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchInfo();
+  }, [bookSlug, navigate, isAuthenticated]);
+
+  if (loading) return <Loader />;
+  if (!readerInfo) return null;
+
+  return (
+    <PdfReader
+      bookId={realBookId}
+      bookSlug={bookSlug}
+      readerInfo={readerInfo}
+      initialPage={initialPage}
+      onPurchaseRequired={() => navigate(`/books/${bookSlug}`)}
+    />
+  );
+};
+
+export default ReaderPage;

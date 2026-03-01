@@ -1,0 +1,86 @@
+const ReadingProgress = require('../models/ReadingProgress');
+const Book = require('../models/Book');
+const ApiError = require('../utils/ApiError');
+const ApiResponse = require('../utils/ApiResponse');
+const asyncHandler = require('../utils/asyncHandler');
+
+// @desc    Save/update reading progress
+// @route   PUT /api/progress/:bookId
+const saveProgress = asyncHandler(async (req, res) => {
+  const { bookId } = req.params;
+  const { pageNumber } = req.body;
+
+  if (!pageNumber || pageNumber < 1) {
+    throw new ApiError(400, 'Valid page number is required');
+  }
+
+  const book = await Book.findById(bookId);
+  if (!book || !book.isPublished) {
+    throw new ApiError(404, 'Book not found');
+  }
+
+  const isCompleted = pageNumber >= book.totalPages;
+
+  const progress = await ReadingProgress.findOneAndUpdate(
+    { user: req.user.id, book: bookId },
+    {
+      lastPageRead: pageNumber,
+      isCompleted,
+      lastReadAt: new Date(),
+      $max: { totalPagesRead: pageNumber },
+    },
+    { upsert: true, new: true, runValidators: true }
+  );
+
+  res.status(200).json(new ApiResponse(200, { progress }, 'Progress saved'));
+});
+
+// @desc    Get progress for a specific book
+// @route   GET /api/progress/:bookId
+const getProgress = asyncHandler(async (req, res) => {
+  const { bookId } = req.params;
+
+  const progress = await ReadingProgress.findOne({
+    user: req.user.id,
+    book: bookId,
+  });
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      progress: progress || { lastPageRead: 0, totalPagesRead: 0, isCompleted: false },
+    })
+  );
+});
+
+// @desc    Get all reading progress (for "Continue Reading")
+// @route   GET /api/progress
+const getAllProgress = asyncHandler(async (req, res) => {
+  const { limit = 6 } = req.query;
+
+  const progressList = await ReadingProgress.find({
+    user: req.user.id,
+    isCompleted: false,
+  })
+    .populate({
+      path: 'book',
+      select: 'title author coverImage totalPages category isFree price',
+      populate: { path: 'category', select: 'name slug' },
+    })
+    .sort({ lastReadAt: -1 })
+    .limit(parseInt(limit));
+
+  // Filter out unpublished books
+  const filtered = progressList.filter((p) => p.book && p.book.isPublished !== false);
+
+  const items = filtered.map((p) => ({
+    ...p.book.toObject(),
+    lastPageRead: p.lastPageRead,
+    totalPagesRead: p.totalPagesRead,
+    progress: Math.round((p.lastPageRead / p.book.totalPages) * 100),
+    lastReadAt: p.lastReadAt,
+  }));
+
+  res.status(200).json(new ApiResponse(200, { books: items }));
+});
+
+module.exports = { saveProgress, getProgress, getAllProgress };
