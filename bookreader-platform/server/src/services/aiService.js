@@ -3,6 +3,13 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 let genAI = null;
 let model = null;
 
+// Sanitize user input before inserting into AI prompts
+const sanitizeForPrompt = (str) => {
+  if (typeof str !== 'string') return '';
+  // Remove control characters and limit length
+  return str.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 2000);
+};
+
 const getModel = () => {
   if (model) return model;
 
@@ -12,7 +19,7 @@ const getModel = () => {
   }
 
   genAI = new GoogleGenerativeAI(apiKey);
-  model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+  model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-2.0-flash-lite' });
   return model;
 };
 
@@ -60,7 +67,7 @@ ${pageContent}
 """
 
 Format:
-- Key Point 1
+- Key Point 1do
 - Key Point 2
 - Key Point 3`;
 
@@ -176,4 +183,77 @@ ${pageContent}
   return result.response.text();
 };
 
-module.exports = { askAboutBook, summarizePage, generateQuiz, generateFlashcards, explainSimply, translateToHindi };
+/**
+ * Define a word with context from the book
+ */
+const defineWord = async (word, bookTitle) => {
+  const ai = getModel();
+  if (!ai) throw new Error('AI service not configured');
+
+  const safeWord = sanitizeForPrompt(word).slice(0, 100);
+  const safeTitle = sanitizeForPrompt(bookTitle).slice(0, 200);
+
+  const prompt = `Define the word "${safeWord}" in the context of the book "${safeTitle}".
+
+Return ONLY valid JSON in this exact format (no markdown, no code blocks):
+{
+  "word": "${safeWord}",
+  "phonetic": "phonetic transcription",
+  "partOfSpeech": "noun/verb/adjective/etc",
+  "definition": "clear definition in 1-2 sentences",
+  "example": "example sentence using the word",
+  "simpleExplanation": "explanation in very simple language for a student"
+}`;
+
+  const result = await ai.generateContent(prompt);
+  let text = result.response.text().trim();
+  text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      word,
+      phonetic: '',
+      partOfSpeech: '',
+      definition: text,
+      example: '',
+      simpleExplanation: '',
+    };
+  }
+};
+
+/**
+ * Interpret a mood-based search query into structured filters
+ */
+const interpretMoodQuery = async (query, availableCategories) => {
+  const ai = getModel();
+  if (!ai) {
+    return { keywords: [query], categories: [], mood: 'general' };
+  }
+
+  const safeQuery = sanitizeForPrompt(query).slice(0, 500);
+
+  const prompt = `A user is searching for books with this query: "${safeQuery}"
+
+Available categories on the platform: ${availableCategories.join(', ')}
+
+Interpret the user's intent and return ONLY valid JSON (no markdown, no code blocks):
+{
+  "keywords": ["keyword1", "keyword2"],
+  "categories": ["matching category from the list above"],
+  "mood": "one word describing the mood: light, serious, academic, fun, inspiring, technical, creative"
+}`;
+
+  const result = await ai.generateContent(prompt);
+  let text = result.response.text().trim();
+  text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { keywords: [query], categories: [], mood: 'general' };
+  }
+};
+
+module.exports = { askAboutBook, summarizePage, generateQuiz, generateFlashcards, explainSimply, translateToHindi, defineWord, interpretMoodQuery };

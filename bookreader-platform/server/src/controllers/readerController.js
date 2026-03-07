@@ -83,7 +83,7 @@ const getBookInfo = asyncHandler(async (req, res) => {
   const { bookId } = req.params;
 
   const book = await findBookBySlugOrId(bookId,
-    'title author slug totalPages previewPages isFree price isPublished'
+    'title author slug totalPages previewPages isFree price isPublished language textDirection'
   );
 
   if (!book || !book.isPublished) {
@@ -111,6 +111,11 @@ const getBookInfo = asyncHandler(async (req, res) => {
     hasFullAccess = true;
   }
 
+  // Auto-detect RTL from language code
+  const RTL_LANGUAGES = ['ar', 'ur', 'he', 'fa', 'ps'];
+  const lang = book.language || 'en';
+  const direction = book.textDirection || (RTL_LANGUAGES.includes(lang) ? 'rtl' : 'ltr');
+
   res.status(200).json(
     new ApiResponse(200, {
       bookId: book._id,
@@ -123,8 +128,52 @@ const getBookInfo = asyncHandler(async (req, res) => {
       hasFullAccess,
       isFree: book.isFree,
       price: book.price,
+      language: lang,
+      textDirection: direction,
     })
   );
 });
 
-module.exports = { getPage, getBookInfo };
+// @desc    Get offline manifest (list of page URLs for caching)
+// @route   GET /api/reader/:bookId/offline-manifest
+const getOfflineManifest = asyncHandler(async (req, res) => {
+  const { bookId } = req.params;
+
+  const book = await findBookBySlugOrId(bookId, 'totalPages isFree previewPages isPublished');
+  if (!book || !book.isPublished) {
+    throw new ApiError(404, 'Book not found');
+  }
+
+  const bookIdStr = book._id.toString();
+  let accessiblePages = book.isFree ? book.totalPages : book.previewPages;
+
+  if (req.user && req.user.role === 'user') {
+    const user = await User.findById(req.user.id);
+    const hasPurchased = user.purchasedBooks.some(
+      (pid) => pid.toString() === bookIdStr
+    );
+    if (hasPurchased || await hasActiveSubscription(req.user.id)) {
+      accessiblePages = book.totalPages;
+    }
+  }
+
+  if (req.user && (req.user.role === 'admin' || req.user.role === 'superadmin')) {
+    accessiblePages = book.totalPages;
+  }
+
+  const pages = [];
+  for (let i = 1; i <= accessiblePages; i++) {
+    pages.push({
+      page: i,
+      url: `/api/reader/${bookIdStr}/page/${i}`,
+    });
+  }
+
+  res.status(200).json(new ApiResponse(200, {
+    bookId: bookIdStr,
+    totalAccessiblePages: accessiblePages,
+    pages,
+  }));
+});
+
+module.exports = { getPage, getBookInfo, getOfflineManifest };

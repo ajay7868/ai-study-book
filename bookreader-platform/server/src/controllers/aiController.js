@@ -3,7 +3,7 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { findBookBySlugOrId } = require('../utils/findBook');
-const { askAboutBook, summarizePage, generateQuiz, generateFlashcards, explainSimply, translateToHindi } = require('../services/aiService');
+const { askAboutBook, summarizePage, generateQuiz, generateFlashcards, explainSimply, translateToHindi, defineWord } = require('../services/aiService');
 
 // Extract text from a PDF page (using pdfjs)
 const extractPageText = async (pdfPath, pageNumber) => {
@@ -161,4 +161,53 @@ const translate = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, { translated, pageNumber, language: 'hi' }));
 });
 
-module.exports = { askQuestion, summarize, quiz, flashcards, explain, translate };
+// @desc    Define a word using AI
+// @route   POST /api/ai/define
+const define = asyncHandler(async (req, res) => {
+  const { bookId, word } = req.body;
+
+  if (!word || !word.trim()) throw new ApiError(400, 'Word is required');
+
+  const sanitizedWord = word.trim().slice(0, 100);
+  const book = bookId ? await findBookBySlugOrId(bookId) : null;
+  const bookTitle = book ? book.title : 'General';
+
+  const definition = await defineWord(sanitizedWord, bookTitle);
+
+  res.status(200).json(new ApiResponse(200, definition));
+});
+
+// @desc    Extract raw page text (for TTS, no AI processing)
+// @route   POST /api/ai/page-text
+const getPageText = asyncHandler(async (req, res) => {
+  const { bookId, pageNumber } = req.body;
+
+  if (!bookId || !pageNumber) throw new ApiError(400, 'Book ID and page number are required');
+
+  const book = await findBookBySlugOrId(bookId);
+  if (!book) throw new ApiError(404, 'Book not found');
+
+  // Enforce purchase/access check (same as reader)
+  if (!book.isFree && pageNumber > book.previewPages) {
+    if (req.user.role === 'user') {
+      const User = require('../models/User');
+      const UserSubscription = require('../models/UserSubscription');
+      const user = await User.findById(req.user.id);
+      const hasPurchased = user.purchasedBooks.some(
+        (pid) => pid.toString() === book._id.toString()
+      );
+      if (!hasPurchased) {
+        const sub = await UserSubscription.findOne({
+          user: req.user.id, status: 'active', endDate: { $gt: new Date() },
+        });
+        if (!sub) throw new ApiError(403, 'Purchase or subscription required to access this page');
+      }
+    }
+  }
+
+  const pageText = await extractPageText(book.pdfFile, pageNumber);
+
+  res.status(200).json(new ApiResponse(200, { text: pageText, pageNumber }));
+});
+
+module.exports = { askQuestion, summarize, quiz, flashcards, explain, translate, define, getPageText };

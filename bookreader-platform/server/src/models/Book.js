@@ -80,6 +80,34 @@ const bookSchema = new mongoose.Schema(
       enum: ['approved', 'pending', 'rejected'],
       default: 'approved', // Admin books auto-approved
     },
+    language: {
+      type: String,
+      default: 'en',
+      maxlength: [10, 'Language code cannot exceed 10 characters'],
+      trim: true,
+    },
+    textDirection: {
+      type: String,
+      enum: ['ltr', 'rtl'],
+      default: 'ltr',
+    },
+    audioFile: {
+      type: String,
+      default: '',
+    },
+    hasAudio: {
+      type: Boolean,
+      default: false,
+    },
+    audioDurationSeconds: {
+      type: Number,
+      default: 0,
+    },
+    audioPrice: {
+      type: Number,
+      default: 0,
+      min: [0, 'Audio price cannot be negative'],
+    },
   },
   { timestamps: true }
 );

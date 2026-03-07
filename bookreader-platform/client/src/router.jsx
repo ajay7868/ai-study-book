@@ -12,6 +12,9 @@ import PricingPage from './pages/PricingPage';
 import SubscriptionManagePage from './pages/SubscriptionManagePage';
 import WishlistPage from './pages/WishlistPage';
 import ReferralPage from './pages/ReferralPage';
+import ChallengesPage from './pages/ChallengesPage';
+import FeedPage from './pages/FeedPage';
+import PublicProfilePage from './pages/PublicProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
 
 // Admin
@@ -34,6 +37,9 @@ import VendorRegisterPage from './pages/vendor/VendorRegisterPage';
 import VendorDashboardPage from './pages/vendor/VendorDashboardPage';
 import VendorBooksPage from './pages/vendor/VendorBooksPage';
 import VendorUploadPage from './pages/vendor/VendorUploadPage';
+import VendorAnalyticsPage from './pages/vendor/VendorAnalyticsPage';
+import VendorPromotionsPage from './pages/vendor/VendorPromotionsPage';
+import VendorProfilePage from './pages/vendor/VendorProfilePage';
 import VendorLayout from './layouts/VendorLayout';
 
 import ProtectedRoute from './components/common/ProtectedRoute';
@@ -75,6 +81,15 @@ const router = createBrowserRouter([
         path: 'referrals',
         element: <ProtectedRoute><ReferralPage /></ProtectedRoute>,
       },
+      {
+        path: 'challenges',
+        element: <ProtectedRoute><ChallengesPage /></ProtectedRoute>,
+      },
+      {
+        path: 'feed',
+        element: <ProtectedRoute><FeedPage /></ProtectedRoute>,
+      },
+      { path: 'user/:userId', element: <PublicProfilePage /> },
 
       // Admin
       { path: 'admin/login', element: <AdminLoginPage /> },
@@ -106,6 +121,9 @@ const router = createBrowserRouter([
           { index: true, element: <VendorDashboardPage /> },
           { path: 'books', element: <VendorBooksPage /> },
           { path: 'books/upload', element: <VendorUploadPage /> },
+          { path: 'analytics', element: <VendorAnalyticsPage /> },
+          { path: 'promotions', element: <VendorPromotionsPage /> },
+          { path: 'profile', element: <VendorProfilePage /> },
         ],
       },
 

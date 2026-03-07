@@ -14,6 +14,10 @@ const getTwilioClient = () => {
 };
 
 const generateOtp = () => {
+  // Fixed OTP in development for easy testing
+  if (process.env.NODE_ENV === 'development') {
+    return '123456';
+  }
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 

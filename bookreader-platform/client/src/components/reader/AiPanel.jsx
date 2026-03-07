@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { askQuestion, summarizePage, generateQuiz, generateFlashcards, translatePage } from '../../api/aiApi';
 import { getPageDoubts, askDoubt, upvoteDoubt } from '../../api/doubtApi';
+import useFocusTrap from '../../hooks/useFocusTrap';
 import toast from 'react-hot-toast';
 import {
   FiX, FiSend, FiFileText, FiHelpCircle, FiList, FiRotateCw,
@@ -8,6 +9,7 @@ import {
 } from 'react-icons/fi';
 
 const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
+  const focusTrapRef = useFocusTrap(isOpen);
   const [messages, setMessages] = useState([
     { role: 'ai', content: 'Hi! I\'m your AI study assistant. Ask me anything about this book, or use the quick actions below.' },
   ]);
@@ -178,14 +180,19 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed right-0 top-0 bottom-0 w-full sm:w-96 bg-gray-900 border-l border-gray-700 z-50 flex flex-col shadow-2xl">
+    <div
+      ref={focusTrapRef}
+      role="complementary"
+      aria-label="AI Study Assistant"
+      className="fixed right-0 top-0 bottom-0 w-full sm:w-96 bg-gray-900 border-l border-gray-700 z-50 flex flex-col shadow-2xl"
+    >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700 bg-gradient-to-r from-indigo-600 to-purple-600">
         <div>
           <h3 className="text-white font-semibold text-sm">AI Study Assistant</h3>
           <p className="text-white/60 text-xs">Powered by Gemini</p>
         </div>
-        <button onClick={onClose} className="text-white/70 hover:text-white p-1">
+        <button onClick={onClose} className="text-white/70 hover:text-white p-1" aria-label="Close AI assistant">
           <FiX className="text-lg" />
         </button>
       </div>
@@ -247,7 +254,7 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
+      <div className="flex-1 overflow-y-auto p-3 space-y-3" role="log" aria-live="polite" aria-label="Conversation messages">
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] px-3 py-2 rounded-xl text-sm leading-relaxed ${

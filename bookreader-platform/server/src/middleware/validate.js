@@ -69,6 +69,18 @@ const validateNote = [
   runValidation,
 ];
 
+// ObjectId param validation (reusable for any route with :id, :bookId, etc.)
+const mongoose = require('mongoose');
+const validateObjectId = (...paramNames) => (req, res, next) => {
+  for (const name of paramNames) {
+    const value = req.params[name];
+    if (value && !mongoose.Types.ObjectId.isValid(value)) {
+      throw new ApiError(400, `Invalid ${name} format`);
+    }
+  }
+  next();
+};
+
 module.exports = {
   validateSendOtp,
   validateVerifyOtp,
@@ -79,4 +91,5 @@ module.exports = {
   validatePaymentVerify,
   validateAiAsk,
   validateNote,
+  validateObjectId,
 };

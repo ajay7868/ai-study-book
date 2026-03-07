@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const rateLimit = require('express-rate-limit');
-const { askQuestion, summarize, quiz, flashcards, explain, translate } = require('../controllers/aiController');
+const { askQuestion, summarize, quiz, flashcards, explain, translate, define, getPageText } = require('../controllers/aiController');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { validateAiAsk } = require('../middleware/validate');
 
@@ -29,5 +29,7 @@ router.post('/quiz', quiz);
 router.post('/flashcards', flashcards);
 router.post('/explain', explain);
 router.post('/translate', translate);
+router.post('/define', define);
+router.post('/page-text', getPageText);
 
 module.exports = router;

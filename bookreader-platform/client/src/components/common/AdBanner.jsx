@@ -45,16 +45,9 @@ const AdBanner = ({ slot = 'default', format = 'horizontal', className = '' }) =
 
   const style = FORMAT_STYLES[format] || FORMAT_STYLES.horizontal;
 
-  // Placeholder when ads not configured
+  // Hide placeholders when ads not configured
   if (!AD_CONFIG.enabled) {
-    return (
-      <div
-        className={`bg-gray-50 border border-dashed border-gray-200 rounded-lg flex items-center justify-center text-gray-300 text-xs ${className}`}
-        style={style}
-      >
-        <span>Ad Space — {format}</span>
-      </div>
-    );
+    return null;
   }
 
   // Real AdSense ad

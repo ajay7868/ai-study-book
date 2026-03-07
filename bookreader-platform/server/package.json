@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "seed:admin": "node src/scripts/seedAdmin.js",
     "seed:badges": "node src/scripts/seedBadges.js",
-    "seed:all": "node src/scripts/seedAdmin.js && node src/scripts/seedBadges.js",
+    "seed:books": "node src/scripts/seedBooks.js",
+    "seed:all": "node src/scripts/seedAdmin.js && node src/scripts/seedBadges.js && node src/scripts/seedBooks.js",
     "test": "jest --detectOpenHandles --forceExit"
   },
   "keywords": [],
@@ -33,6 +34,7 @@
     "nodemailer": "^8.0.1",
     "pdf-parse": "^2.4.5",
     "pdfjs-dist": "^3.11.174",
+    "pdfkit": "^0.17.2",
     "razorpay": "^2.9.6",
     "slugify": "^1.6.6",
     "twilio": "^5.12.2",

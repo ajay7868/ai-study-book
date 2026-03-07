@@ -1,4 +1,5 @@
 const ReadingProgress = require('../models/ReadingProgress');
+const ReadingChallenge = require('../models/ReadingChallenge');
 const Book = require('../models/Book');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
@@ -31,6 +32,29 @@ const saveProgress = asyncHandler(async (req, res) => {
     },
     { upsert: true, new: true, runValidators: true }
   );
+
+  // Auto-update reading challenges when a book is completed
+  if (isCompleted) {
+    try {
+      const activeChallenges = await ReadingChallenge.find({
+        user: req.user.id,
+        type: 'books_count',
+        isActive: true,
+        isCompleted: false,
+      });
+      for (const challenge of activeChallenges) {
+        if (!challenge.booksCompleted.some((id) => id.toString() === bookId)) {
+          challenge.booksCompleted.push(bookId);
+          challenge.current = challenge.booksCompleted.length;
+          if (challenge.current >= challenge.target) {
+            challenge.isCompleted = true;
+            challenge.completedAt = new Date();
+          }
+          await challenge.save();
+        }
+      }
+    } catch { /* silent - don't fail the progress save */ }
+  }
 
   res.status(200).json(new ApiResponse(200, { progress }, 'Progress saved'));
 });

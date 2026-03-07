@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getPage, getBookInfo } = require('../controllers/readerController');
+const { getPage, getBookInfo, getOfflineManifest } = require('../controllers/readerController');
 const { authMiddleware, optionalAuth } = require('../middleware/authMiddleware');
 
 // Page rendering requires login (even for free books)
@@ -8,5 +8,8 @@ router.get('/:bookId/page/:pageNum', authMiddleware, getPage);
 
 // Book info can be public (for preview page count display)
 router.get('/:bookId/info', optionalAuth, getBookInfo);
+
+// Offline manifest (list of cacheable page URLs)
+router.get('/:bookId/offline-manifest', authMiddleware, getOfflineManifest);
 
 module.exports = router;

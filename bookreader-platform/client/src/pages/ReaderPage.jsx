@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { getBookReaderInfo } from '../api/readerApi';
 import { getProgress } from '../api/progressApi';
 import { useAuth } from '../context/AuthContext';
+import { ReaderPreferencesProvider } from '../context/ReaderPreferencesContext';
 import PdfReader from '../components/reader/PdfReader';
 import Loader from '../components/common/Loader';
 
@@ -48,13 +49,15 @@ const ReaderPage = () => {
   if (!readerInfo) return null;
 
   return (
-    <PdfReader
-      bookId={realBookId}
-      bookSlug={bookSlug}
-      readerInfo={readerInfo}
-      initialPage={initialPage}
-      onPurchaseRequired={() => navigate(`/books/${bookSlug}`)}
-    />
+    <ReaderPreferencesProvider>
+      <PdfReader
+        bookId={realBookId}
+        bookSlug={bookSlug}
+        readerInfo={readerInfo}
+        initialPage={initialPage}
+        onPurchaseRequired={() => navigate(`/books/${bookSlug}`)}
+      />
+    </ReaderPreferencesProvider>
   );
 };
 

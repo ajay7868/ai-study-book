@@ -3,13 +3,23 @@ import { getPageImage } from '../../api/readerApi';
 import { saveProgress } from '../../api/progressApi';
 import { startSession, endSession, sendHeartbeat } from '../../api/analyticsApi';
 import { useAuth } from '../../context/AuthContext';
+import { useReaderPreferences } from '../../context/ReaderPreferencesContext';
 import { attachSecurityListeners, detachSecurityListeners } from '../../utils/disableCopyPrint';
 import ReaderControls from './ReaderControls';
 import StudySidebar from './StudySidebar';
 import HighlightOverlay from './HighlightOverlay';
 import AiPanel from './AiPanel';
+import ThemeSettingsPanel from './ThemeSettingsPanel';
+import ReadingEstimator from './ReadingEstimator';
+import DictionaryPanel from './DictionaryPanel';
+import OfflineDownloadButton from './OfflineDownloadButton';
+import TtsControls from './TtsControls';
+import TextFollowPanel from './TextFollowPanel';
 import Loader from '../common/Loader';
-import { FiBookmark, FiMoon, FiSun, FiEdit3, FiCpu } from 'react-icons/fi';
+import useReadingSpeed from '../../hooks/useReadingSpeed';
+import useTts from '../../hooks/useTts';
+import offlineManager from '../../utils/offlineManager';
+import { FiBookmark, FiEdit3, FiCpu, FiSettings, FiBook, FiVolume2 } from 'react-icons/fi';
 
 const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) => {
   const canvasRef = useRef(null);
@@ -22,7 +32,12 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const [highlightMode, setHighlightMode] = useState(false);
   const [highlightColor, setHighlightColor] = useState('yellow');
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('readerDarkMode') === 'true');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [dictionaryOpen, setDictionaryOpen] = useState(false);
+  const [ttsOpen, setTtsOpen] = useState(false);
+  const [textFollowOpen, setTextFollowOpen] = useState(false);
+  const { prefs, getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
+  const tts = useTts();
   const pageCache = useRef(new Map());
   const progressTimer = useRef(null);
   const sessionId = useRef(null);
@@ -30,18 +45,15 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const pagesViewed = useRef(new Set());
   const { isAuthenticated } = useAuth();
 
-  const { totalPages, accessiblePages, hasFullAccess } = readerInfo;
+  const { totalPages, accessiblePages, hasFullAccess, textDirection } = readerInfo;
+  const isRtl = textDirection === 'rtl';
+  const { getEstimate, recordPageView } = useReadingSpeed(bookId, isAuthenticated);
 
   // Attach security listeners on mount
   useEffect(() => {
     attachSecurityListeners();
     return () => detachSecurityListeners();
   }, []);
-
-  // Dark mode persistence
-  useEffect(() => {
-    localStorage.setItem('readerDarkMode', darkMode);
-  }, [darkMode]);
 
   // Reading session tracking
   useEffect(() => {
@@ -105,8 +117,14 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         if (pageCache.current.has(pageNum)) {
           blob = pageCache.current.get(pageNum);
         } else {
-          const res = await getPageImage(bookId, pageNum);
-          blob = res.data;
+          // Try offline cache first, then network
+          const cachedBlob = await offlineManager.getCachedPage(bookId, pageNum).catch(() => null);
+          if (cachedBlob) {
+            blob = cachedBlob;
+          } else {
+            const res = await getPageImage(bookId, pageNum);
+            blob = res.data;
+          }
           pageCache.current.set(pageNum, blob);
         }
 
@@ -131,6 +149,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         setCurrentPage(pageNum);
         pagesViewed.current.add(pageNum);
         debouncedSaveProgress(pageNum);
+        recordPageView(pageNum);
 
         if (pageNum < accessiblePages && !pageCache.current.has(pageNum + 1)) {
           getPageImage(bookId, pageNum + 1)
@@ -154,20 +173,22 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     loadPage(initialPage);
   }, []);
 
-  // Keyboard navigation
+  // Keyboard navigation (flipped for RTL)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
+      const prevKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+      if (e.key === nextKey || e.key === 'ArrowDown') {
         e.preventDefault();
         loadPage(currentPage + 1);
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      } else if (e.key === prevKey || e.key === 'ArrowUp') {
         e.preventDefault();
         loadPage(currentPage - 1);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentPage, loadPage]);
+  }, [currentPage, loadPage, isRtl]);
 
   // Touch swipe (disabled when highlight mode is active)
   const touchStart = useRef({ x: 0, y: 0 });
@@ -180,69 +201,70 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     const deltaX = e.changedTouches[0].clientX - touchStart.current.x;
     const deltaY = e.changedTouches[0].clientY - touchStart.current.y;
     if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY)) {
-      if (deltaX < 0) loadPage(currentPage + 1);
+      // For RTL: swipe left = prev page, swipe right = next page (opposite of LTR)
+      const swipeLeft = deltaX < 0;
+      if (isRtl ? !swipeLeft : swipeLeft) loadPage(currentPage + 1);
       else loadPage(currentPage - 1);
     }
   };
 
   return (
-    <div className="reader-container flex flex-col items-center bg-gray-900 min-h-screen">
+    <div className={`reader-container flex flex-col items-center min-h-screen ${themeBackground} ${fontFamilyClass}`} role="application" aria-label="Book reader">
+      {/* Screen reader page announcement */}
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        Page {currentPage} of {hasFullAccess ? totalPages : accessiblePages}
+      </div>
       <ReaderControls
         currentPage={currentPage}
         totalPages={hasFullAccess ? totalPages : accessiblePages}
         zoom={zoom}
         onPageChange={loadPage}
         onZoomChange={setZoom}
+        isRtl={isRtl}
         extraButtons={
           isAuthenticated && (
-            <div className="flex items-center gap-1">
-              {/* Highlight mode toggle */}
-              <div className="relative">
+            <div className="flex items-center gap-0.5 flex-wrap">
+              {/* Offline download */}
+              <OfflineDownloadButton bookId={bookId} />
+
+              {/* Tool buttons - compact with labels on sm+ */}
+              {[
+                { icon: FiEdit3, active: highlightMode, label: 'Highlight', color: 'yellow', onClick: () => setHighlightMode(!highlightMode) },
+                { icon: FiBook, active: dictionaryOpen, label: 'Dict', color: 'green', onClick: () => { setDictionaryOpen(!dictionaryOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
+                { icon: FiVolume2, active: ttsOpen, label: 'TTS', color: 'green', onClick: () => { setTtsOpen(!ttsOpen); setTextFollowOpen(!ttsOpen); } },
+                { icon: FiSettings, active: settingsOpen, label: 'Settings', color: 'indigo', onClick: () => { setSettingsOpen(!settingsOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
+                { icon: FiCpu, active: aiPanelOpen, label: 'AI', color: 'purple', onClick: () => { setAiPanelOpen(!aiPanelOpen); setSidebarOpen(false); } },
+                { icon: FiBookmark, active: sidebarOpen, label: 'Notes', color: 'indigo', onClick: () => { setSidebarOpen(!sidebarOpen); setAiPanelOpen(false); } },
+              ].map(({ icon: Icon, active, label, color, onClick }) => (
                 <button
-                  onClick={() => setHighlightMode(!highlightMode)}
-                  className={`p-2 min-w-[44px] min-h-[44px] flex items-center justify-center ${highlightMode ? 'text-yellow-400' : 'text-gray-300 hover:text-white'}`}
-                  title={highlightMode ? 'Exit highlight mode' : 'Highlight mode'}
+                  key={label}
+                  onClick={onClick}
+                  className={`flex items-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-lg text-xs sm:text-sm transition-colors min-h-[36px] sm:min-h-[40px] ${
+                    active ? `text-${color}-400 bg-gray-700/50` : 'text-gray-400 hover:text-white hover:bg-gray-700/30'
+                  }`}
+                  title={label}
                 >
-                  <FiEdit3 className="text-lg" />
+                  <Icon className="text-sm sm:text-base" />
+                  <span className="hidden lg:inline text-[10px]">{label}</span>
                 </button>
-                {/* Color picker - shown when highlight mode is active */}
-                {highlightMode && (
-                  <div className="absolute top-full mt-1 right-0 bg-gray-800 border border-gray-600 rounded-lg p-2 flex gap-1.5 z-20">
-                    {['yellow', 'green', 'blue', 'pink', 'orange'].map((c) => (
-                      <button
-                        key={c}
-                        onClick={() => setHighlightColor(c)}
-                        className={`w-6 h-6 rounded-full border-2 ${highlightColor === c ? 'border-white scale-110' : 'border-transparent'}`}
-                        style={{
-                          backgroundColor: c === 'yellow' ? '#facc15' : c === 'green' ? '#4ade80' : c === 'blue' ? '#60a5fa' : c === 'pink' ? '#f472b6' : '#fb923c',
-                        }}
-                        title={c}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button
-                onClick={() => setDarkMode(!darkMode)}
-                className="p-2 text-gray-300 hover:text-white min-w-[44px] min-h-[44px] flex items-center justify-center"
-                title={darkMode ? 'Light mode' : 'Dark mode'}
-              >
-                {darkMode ? <FiSun className="text-lg" /> : <FiMoon className="text-lg" />}
-              </button>
-              <button
-                onClick={() => { setAiPanelOpen(!aiPanelOpen); setSidebarOpen(false); }}
-                className={`p-2 min-w-[44px] min-h-[44px] flex items-center justify-center ${aiPanelOpen ? 'text-purple-400' : 'text-gray-300 hover:text-white'}`}
-                title="AI Study Assistant"
-              >
-                <FiCpu className="text-lg" />
-              </button>
-              <button
-                onClick={() => { setSidebarOpen(!sidebarOpen); setAiPanelOpen(false); }}
-                className={`p-2 min-w-[44px] min-h-[44px] flex items-center justify-center ${sidebarOpen ? 'text-indigo-400' : 'text-gray-300 hover:text-white'}`}
-                title="Study tools"
-              >
-                <FiBookmark className="text-lg" />
-              </button>
+              ))}
+
+              {/* Color picker - inline when highlight mode active */}
+              {highlightMode && (
+                <div className="flex items-center gap-1 ml-1 pl-2 border-l border-gray-700">
+                  {['yellow', 'green', 'blue', 'pink', 'orange'].map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => setHighlightColor(c)}
+                      className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 transition-transform ${highlightColor === c ? 'border-white scale-110' : 'border-transparent'}`}
+                      style={{
+                        backgroundColor: c === 'yellow' ? '#facc15' : c === 'green' ? '#4ade80' : c === 'blue' ? '#60a5fa' : c === 'pink' ? '#f472b6' : '#fb923c',
+                      }}
+                      title={c}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )
         }
@@ -250,18 +272,18 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
 
       <div
         ref={containerRef}
-        className="flex-1 flex items-center justify-center p-2 sm:p-4 w-full overflow-auto"
+        className="flex-1 flex items-start justify-center w-full overflow-auto pt-1 pb-8"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
         {loading && !canvasRef.current?.width && <Loader />}
 
         {error && (
-          <div className="text-red-400 text-center">
-            <p>{error}</p>
+          <div className="text-red-400 text-center py-12">
+            <p className="text-sm">{error}</p>
             <button
               onClick={() => loadPage(currentPage)}
-              className="mt-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm"
+              className="mt-3 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm"
             >
               Retry
             </button>
@@ -269,19 +291,23 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         )}
 
         <div
-          className="relative inline-block"
+          className="relative w-full max-w-3xl mx-auto px-1 sm:px-2"
           style={{
-            transform: `scale(${zoom})`,
+            transform: `scale(${zoom * fontSizeZoom})`,
             transformOrigin: 'top center',
           }}
         >
           <canvas
             ref={canvasRef}
-            className="max-w-full shadow-2xl block"
+            className="w-full h-auto shadow-lg sm:shadow-2xl block mx-auto rounded-sm"
             style={{
               display: loading && !canvasRef.current?.width ? 'none' : 'block',
-              filter: darkMode ? 'invert(1) hue-rotate(180deg)' : 'none',
+              filter: getCanvasFilter(),
+              maxHeight: 'calc(100vh - 60px)',
+              objectFit: 'contain',
             }}
+            aria-label={`Page ${currentPage} of ${hasFullAccess ? totalPages : accessiblePages}`}
+            role="img"
             onContextMenu={(e) => e.preventDefault()}
             onDragStart={(e) => e.preventDefault()}
           />
@@ -301,8 +327,8 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
 
       {/* Highlight mode indicator */}
       {highlightMode && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 bg-yellow-500 text-black px-4 py-1.5 rounded-full text-sm font-medium shadow-lg z-20">
-          Highlight Mode ON — Drag on the page to highlight
+        <div className="fixed bottom-14 left-1/2 -translate-x-1/2 bg-yellow-500/90 backdrop-blur-sm text-black px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium shadow-lg z-20">
+          Highlight ON — Drag to highlight
         </div>
       )}
 
@@ -317,6 +343,21 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         />
       )}
 
+      {/* Dictionary Panel */}
+      {isAuthenticated && (
+        <DictionaryPanel
+          bookId={bookId}
+          isOpen={dictionaryOpen}
+          onClose={() => setDictionaryOpen(false)}
+        />
+      )}
+
+      {/* Theme Settings Panel */}
+      <ThemeSettingsPanel
+        isOpen={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+      />
+
       {/* AI Study Assistant */}
       {isAuthenticated && (
         <AiPanel
@@ -324,6 +365,34 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
           currentPage={currentPage}
           isOpen={aiPanelOpen}
           onClose={() => setAiPanelOpen(false)}
+        />
+      )}
+
+      {/* TTS Controls */}
+      {isAuthenticated && (
+        <TtsControls
+          bookId={bookId}
+          currentPage={currentPage}
+          isOpen={ttsOpen}
+          onClose={() => { setTtsOpen(false); setTextFollowOpen(false); }}
+        />
+      )}
+
+      {/* Text Follow Panel (narration sync) */}
+      {isAuthenticated && (
+        <TextFollowPanel
+          bookId={bookId}
+          currentPage={currentPage}
+          currentSentenceIndex={tts.currentSentenceIndex}
+          isOpen={textFollowOpen && tts.speaking}
+          onClose={() => setTextFollowOpen(false)}
+        />
+      )}
+
+      {/* Reading time estimate */}
+      {isAuthenticated && !ttsOpen && (
+        <ReadingEstimator
+          estimate={getEstimate(currentPage, hasFullAccess ? totalPages : accessiblePages)}
         />
       )}
 
@@ -338,13 +407,13 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
       </div>
 
       {!hasFullAccess && currentPage >= accessiblePages && (
-        <div className="fixed bottom-0 left-0 right-0 bg-gradient-to-t from-gray-900 via-gray-900/95 to-transparent p-8 text-center">
-          <p className="text-white text-lg mb-3">You've reached the end of the preview</p>
+        <div className="fixed bottom-0 left-0 right-0 bg-gradient-to-t from-gray-900 via-gray-900/95 to-transparent p-4 sm:p-8 text-center z-20">
+          <p className="text-white text-sm sm:text-lg mb-2 sm:mb-3">Preview ended</p>
           <button
             onClick={onPurchaseRequired}
-            className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700"
+            className="px-5 py-2.5 sm:px-6 sm:py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 text-sm sm:text-base"
           >
-            Purchase to Continue Reading
+            Purchase to Continue
           </button>
         </div>
       )}

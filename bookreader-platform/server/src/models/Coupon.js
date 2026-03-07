@@ -52,7 +52,7 @@ const couponSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-couponSchema.index({ code: 1 });
+// code: unique already creates an index
 couponSchema.index({ isActive: 1, expiresAt: 1 });
 
 module.exports = mongoose.model('Coupon', couponSchema);

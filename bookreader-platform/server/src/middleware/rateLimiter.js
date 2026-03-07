@@ -33,4 +33,46 @@ const globalLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-module.exports = { otpLimiter, authLimiter, globalLimiter };
+// Rate limiter for write operations (create, update, delete)
+const writeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutes
+  max: 30,
+  keyGenerator: (req) => req.user?.id?.toString() || req.ip,
+  validate: false,
+  message: {
+    success: false,
+    message: 'Too many write operations. Please wait before trying again.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Rate limiter for expensive operations (aggregations, refreshes)
+const expensiveOpLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10,
+  keyGenerator: (req) => req.user?.id?.toString() || req.ip,
+  validate: false,
+  message: {
+    success: false,
+    message: 'Rate limit reached for this operation. Please try again later.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Rate limiter for streaming/bandwidth-heavy endpoints
+const streamLimiter = rateLimit({
+  windowMs: 60 * 1000, // 1 minute
+  max: 20,
+  keyGenerator: (req) => req.user?.id?.toString() || req.ip,
+  validate: false,
+  message: {
+    success: false,
+    message: 'Too many streaming requests. Please wait.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+module.exports = { otpLimiter, authLimiter, globalLimiter, writeLimiter, expensiveOpLimiter, streamLimiter };

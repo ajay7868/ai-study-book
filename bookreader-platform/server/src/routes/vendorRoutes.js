@@ -5,7 +5,10 @@ const {
   getMe, updateMe,
   getMyBooks, uploadBook, updateMyBook, deleteMyBook,
   getDashboard, getPayouts,
+  getReadsAnalytics, getDropoffAnalytics, getRevenueAnalytics,
 } = require('../controllers/vendorController');
+const { getVendorPendingQA, answerQuestion } = require('../controllers/authorQAController');
+const { getVendorPromotions, createPromotion, updatePromotion, deletePromotion } = require('../controllers/promotionController');
 const { vendorAuth } = require('../middleware/vendorMiddleware');
 const { bookUpload } = require('../middleware/uploadMiddleware');
 const { authLimiter, otpLimiter } = require('../middleware/rateLimiter');
@@ -29,5 +32,20 @@ router.get('/books', vendorAuth, getMyBooks);
 router.post('/books', vendorAuth, bookUpload, uploadBook);
 router.put('/books/:id', vendorAuth, bookUpload, updateMyBook);
 router.delete('/books/:id', vendorAuth, deleteMyBook);
+
+// Vendor Q&A
+router.get('/qa', vendorAuth, getVendorPendingQA);
+router.put('/qa/:qaId/answer', vendorAuth, answerQuestion);
+
+// Vendor analytics
+router.get('/analytics/reads', vendorAuth, getReadsAnalytics);
+router.get('/analytics/dropoff/:bookId', vendorAuth, getDropoffAnalytics);
+router.get('/analytics/revenue', vendorAuth, getRevenueAnalytics);
+
+// Vendor promotions
+router.get('/promotions', vendorAuth, getVendorPromotions);
+router.post('/promotions', vendorAuth, createPromotion);
+router.put('/promotions/:id', vendorAuth, updatePromotion);
+router.delete('/promotions/:id', vendorAuth, deletePromotion);
 
 module.exports = router;

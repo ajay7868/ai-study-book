@@ -297,9 +297,100 @@ const getPayouts = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, { payouts }));
 });
 
+// @desc    Get reads over time for vendor's books
+// @route   GET /api/vendor/analytics/reads
+const getReadsAnalytics = asyncHandler(async (req, res) => {
+  const ReadingSession = require('../models/ReadingSession');
+  const vendorBooks = await Book.find({ vendor: req.user.id }).select('_id title').lean();
+  const bookIds = vendorBooks.map((b) => b._id);
+
+  const data = await ReadingSession.aggregate([
+    { $match: { book: { $in: bookIds } } },
+    { $project: {
+      date: { $dateToString: { format: '%Y-%m-%d', date: '$startedAt' } },
+      book: 1,
+    }},
+    { $group: {
+      _id: { date: '$date', book: '$book' },
+      count: { $sum: 1 },
+    }},
+    { $group: {
+      _id: '$_id.date',
+      totalReads: { $sum: '$count' },
+    }},
+    { $sort: { _id: -1 } },
+    { $limit: 30 },
+  ]);
+
+  res.status(200).json(new ApiResponse(200, {
+    reads: data.map((d) => ({ date: d._id, count: d.totalReads })).reverse(),
+  }));
+});
+
+// @desc    Get drop-off analysis for a book
+// @route   GET /api/vendor/analytics/dropoff/:bookId
+const getDropoffAnalytics = asyncHandler(async (req, res) => {
+  const { bookId } = req.params;
+  const ReadingProgress = require('../models/ReadingProgress');
+
+  const book = await Book.findOne({ _id: bookId, vendor: req.user.id });
+  if (!book) throw new ApiError(404, 'Book not found or not owned by you');
+
+  const data = await ReadingProgress.aggregate([
+    { $match: { book: book._id, isCompleted: false } },
+    { $group: {
+      _id: '$lastPageRead',
+      readers: { $sum: 1 },
+    }},
+    { $sort: { _id: 1 } },
+  ]);
+
+  const completedCount = await ReadingProgress.countDocuments({ book: book._id, isCompleted: true });
+
+  res.status(200).json(new ApiResponse(200, {
+    bookTitle: book.title,
+    totalPages: book.totalPages,
+    dropoff: data.map((d) => ({ page: d._id, readers: d.readers })),
+    completedCount,
+  }));
+});
+
+// @desc    Get revenue trends for vendor
+// @route   GET /api/vendor/analytics/revenue
+const getRevenueAnalytics = asyncHandler(async (req, res) => {
+  const Order = require('../models/Order');
+
+  const data = await Order.aggregate([
+    { $match: { vendor: req.user.id, status: 'paid' } },
+    { $project: {
+      month: { $dateToString: { format: '%Y-%m', date: '$createdAt' } },
+      vendorEarning: 1,
+      amount: 1,
+    }},
+    { $group: {
+      _id: '$month',
+      totalRevenue: { $sum: '$amount' },
+      totalEarnings: { $sum: '$vendorEarning' },
+      orders: { $sum: 1 },
+    }},
+    { $sort: { _id: -1 } },
+    { $limit: 12 },
+  ]);
+
+  res.status(200).json(new ApiResponse(200, {
+    revenue: data.map((d) => ({
+      month: d._id,
+      revenue: d.totalRevenue,
+      earnings: d.totalEarnings,
+      orders: d.orders,
+    })).reverse(),
+  }));
+});
+
 module.exports = {
   register, login, sendLoginOtp, verifyLoginOtp,
   getMe, updateMe,
   getMyBooks, uploadBook, updateMyBook, deleteMyBook,
   getDashboard, getPayouts,
+  getReadsAnalytics, getDropoffAnalytics, getRevenueAnalytics,
 };

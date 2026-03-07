@@ -114,4 +114,176 @@ const getMyAnalytics = asyncHandler(async (req, res) => {
   );
 });
 
-module.exports = { startSession, endSession, heartbeat, getMyAnalytics };
+// @desc    Get user's reading speed for a specific book
+// @route   GET /api/analytics/reading-speed/:bookId
+const getReadingSpeed = asyncHandler(async (req, res) => {
+  const { bookId } = req.params;
+  const userId = req.user.id;
+
+  const mongoose = require('mongoose');
+  const bookObjectId = new mongoose.Types.ObjectId(bookId);
+
+  // Aggregate completed sessions for this user+book
+  const result = await ReadingSession.aggregate([
+    {
+      $match: {
+        user: userId,
+        book: bookObjectId,
+        endedAt: { $ne: null },
+        durationSeconds: { $gt: 0 },
+      },
+    },
+    {
+      $project: {
+        durationSeconds: 1,
+        uniquePages: { $size: { $ifNull: ['$pagesViewed', []] } },
+      },
+    },
+    {
+      $match: { uniquePages: { $gt: 0 } },
+    },
+    {
+      $group: {
+        _id: null,
+        totalDuration: { $sum: '$durationSeconds' },
+        totalPages: { $sum: '$uniquePages' },
+        sessionCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  if (!result.length || result[0].totalPages === 0) {
+    return res.status(200).json(
+      new ApiResponse(200, {
+        avgSecondsPerPage: null,
+        totalSessionsAnalyzed: 0,
+        hasData: false,
+      })
+    );
+  }
+
+  const { totalDuration, totalPages, sessionCount } = result[0];
+  const avgSecondsPerPage = Math.round(totalDuration / totalPages);
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      avgSecondsPerPage,
+      totalSessionsAnalyzed: sessionCount,
+      hasData: true,
+    })
+  );
+});
+
+// @desc    Get genre taste profile
+// @route   GET /api/analytics/taste-profile
+const getTasteProfile = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  const mongoose = require('mongoose');
+
+  const profile = await ReadingProgress.aggregate([
+    { $match: { user: userId } },
+    { $lookup: {
+      from: 'books',
+      localField: 'book',
+      foreignField: '_id',
+      as: 'bookData',
+    }},
+    { $unwind: '$bookData' },
+    { $lookup: {
+      from: 'categories',
+      localField: 'bookData.category',
+      foreignField: '_id',
+      as: 'categoryData',
+    }},
+    { $unwind: { path: '$categoryData', preserveNullAndEmptyArrays: true } },
+    { $group: {
+      _id: '$categoryData._id',
+      category: { $first: '$categoryData.name' },
+      bookCount: { $sum: 1 },
+      totalPagesRead: { $sum: '$totalPagesRead' },
+      completedCount: { $sum: { $cond: ['$isCompleted', 1, 0] } },
+    }},
+    { $sort: { bookCount: -1 } },
+  ]);
+
+  const totalBooks = profile.reduce((acc, p) => acc + p.bookCount, 0);
+  const data = profile
+    .filter((p) => p.category)
+    .map((p) => ({
+      category: p.category,
+      bookCount: p.bookCount,
+      percentage: totalBooks > 0 ? Math.round((p.bookCount / totalBooks) * 100) : 0,
+      pagesRead: p.totalPagesRead,
+      completed: p.completedCount,
+    }));
+
+  res.status(200).json(new ApiResponse(200, { profile: data, totalBooks }));
+});
+
+// @desc    Get reading heatmap (hour x day-of-week)
+// @route   GET /api/analytics/heatmap
+const getHeatmap = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+
+  const data = await ReadingSession.aggregate([
+    { $match: { user: userId, startedAt: { $ne: null } } },
+    { $project: {
+      dayOfWeek: { $dayOfWeek: '$startedAt' }, // 1=Sun, 7=Sat
+      hour: { $hour: '$startedAt' },
+      minutes: { $divide: ['$durationSeconds', 60] },
+    }},
+    { $group: {
+      _id: { day: '$dayOfWeek', hour: '$hour' },
+      totalMinutes: { $sum: '$minutes' },
+      sessionCount: { $sum: 1 },
+    }},
+    { $sort: { '_id.day': 1, '_id.hour': 1 } },
+  ]);
+
+  const heatmap = data.map((d) => ({
+    day: d._id.day - 1, // 0=Sun, 6=Sat
+    hour: d._id.hour,
+    minutes: Math.round(d.totalMinutes),
+    sessions: d.sessionCount,
+  }));
+
+  res.status(200).json(new ApiResponse(200, { heatmap }));
+});
+
+// @desc    Get reading calendar (daily minutes)
+// @route   GET /api/analytics/calendar
+const getCalendar = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  const { months = 3 } = req.query;
+  const monthsNum = Math.min(12, Math.max(1, parseInt(months) || 3));
+
+  const startDate = new Date();
+  startDate.setMonth(startDate.getMonth() - monthsNum);
+
+  const data = await ReadingSession.aggregate([
+    { $match: {
+      user: userId,
+      startedAt: { $gte: startDate },
+    }},
+    { $project: {
+      date: { $dateToString: { format: '%Y-%m-%d', date: '$startedAt' } },
+      minutes: { $divide: ['$durationSeconds', 60] },
+    }},
+    { $group: {
+      _id: '$date',
+      totalMinutes: { $sum: '$minutes' },
+      sessions: { $sum: 1 },
+    }},
+    { $sort: { _id: 1 } },
+  ]);
+
+  const calendar = data.map((d) => ({
+    date: d._id,
+    minutes: Math.round(d.totalMinutes),
+    sessions: d.sessions,
+  }));
+
+  res.status(200).json(new ApiResponse(200, { calendar }));
+});
+
+module.exports = { startSession, endSession, heartbeat, getMyAnalytics, getReadingSpeed, getTasteProfile, getHeatmap, getCalendar };

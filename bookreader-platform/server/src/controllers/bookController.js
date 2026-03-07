@@ -222,4 +222,57 @@ const deleteBook = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, null, 'Book deleted'));
 });
 
-module.exports = { getBooks, getBookById, createBook, updateBook, deleteBook };
+// @desc    Mood-based natural language book search
+// @route   POST /api/books/mood-search
+const moodSearch = asyncHandler(async (req, res) => {
+  const { query } = req.body;
+  if (!query || !query.trim()) throw new ApiError(400, 'Search query is required');
+
+  const Category = require('../models/Category');
+  const categories = await Category.find({ isActive: true }).select('name').lean();
+  const categoryNames = categories.map((c) => c.name);
+
+  // Use AI to interpret the mood query
+  const { interpretMoodQuery } = require('../services/aiService');
+  let interpretation;
+  try {
+    interpretation = await interpretMoodQuery(query.trim(), categoryNames);
+  } catch {
+    // Fallback to text search
+    interpretation = { keywords: [query.trim()], categories: [], mood: 'general' };
+  }
+
+  // Build search filter
+  const filter = { isPublished: true };
+  const orConditions = [];
+
+  if (interpretation.keywords && interpretation.keywords.length > 0) {
+    filter.$text = { $search: interpretation.keywords.join(' ') };
+  }
+
+  if (interpretation.categories && interpretation.categories.length > 0) {
+    // Use case-insensitive exact match instead of regex to prevent ReDoS
+    const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const matchedCats = await Category.find({
+      name: { $in: interpretation.categories.map((c) => new RegExp(`^${escapeRegex(String(c))}$`, 'i')) },
+      isActive: true,
+    }).select('_id').lean();
+    if (matchedCats.length > 0) {
+      filter.category = { $in: matchedCats.map((c) => c._id) };
+    }
+  }
+
+  const books = await Book.find(filter)
+    .populate('category', 'name slug')
+    .select('-pdfFile')
+    .sort({ averageRating: -1 })
+    .limit(12);
+
+  res.status(200).json(new ApiResponse(200, {
+    books,
+    interpretation,
+    query: query.trim(),
+  }));
+});
+
+module.exports = { getBooks, getBookById, createBook, updateBook, deleteBook, moodSearch };

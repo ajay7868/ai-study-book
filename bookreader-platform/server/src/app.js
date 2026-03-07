@@ -35,6 +35,14 @@ const aiRoutes = require('./routes/aiRoutes');
 const doubtRoutes = require('./routes/doubtRoutes');
 const vendorRoutes = require('./routes/vendorRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const preferencesRoutes = require('./routes/preferencesRoutes');
+const recommendationRoutes = require('./routes/recommendationRoutes');
+const challengeRoutes = require('./routes/challengeRoutes');
+const socialRoutes = require('./routes/socialRoutes');
+const readingListRoutes = require('./routes/readingListRoutes');
+const authorQARoutes = require('./routes/authorQARoutes');
+const audioRoutes = require('./routes/audioRoutes');
+const promotionRoutes = require('./routes/promotionRoutes');
 
 const app = express();
 
@@ -61,7 +69,7 @@ app.use(helmet({
         "https://tpc.googlesyndication.com",
       ],
       connectSrc: ["'self'", "https://api.razorpay.com", "https://pagead2.googlesyndication.com"],
-      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net"],
       objectSrc: ["'none'"],
     },
   },
@@ -75,8 +83,10 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-// Rate limiting
-app.use(globalLimiter);
+// Rate limiting (disabled in development)
+if (process.env.NODE_ENV === 'production') {
+  app.use(globalLimiter);
+}
 
 // Body parsing
 app.use(express.json({ limit: '10mb' }));
@@ -85,9 +95,11 @@ app.use(express.urlencoded({ extended: true }));
 // Security: NoSQL injection + XSS sanitization
 app.use(securityMiddleware);
 
-// Abuse protection: check if user/IP is blocked, then track request rate
-app.use(checkBlocked);
-app.use(trackRequests);
+// Abuse protection (disabled in development)
+if (process.env.NODE_ENV === 'production') {
+  app.use(checkBlocked);
+  app.use(trackRequests);
+}
 
 // Logging
 if (process.env.NODE_ENV === 'development') {
@@ -124,6 +136,14 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/doubts', doubtRoutes);
 app.use('/api/vendor', vendorRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/preferences', preferencesRoutes);
+app.use('/api/recommendations', recommendationRoutes);
+app.use('/api/challenges', challengeRoutes);
+app.use('/api/social', socialRoutes);
+app.use('/api/reading-lists', readingListRoutes);
+app.use('/api/author-qa', authorQARoutes);
+app.use('/api/audio', audioRoutes);
+app.use('/api/promotions', promotionRoutes);
 
 // Health check — verifies DB connection
 app.get('/api/health', async (req, res) => {

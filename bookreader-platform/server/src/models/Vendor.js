@@ -108,6 +108,6 @@ vendorSchema.methods.comparePassword = async function (candidate) {
 };
 
 vendorSchema.index({ status: 1 });
-vendorSchema.index({ email: 1 });
+// email: unique already creates an index
 
 module.exports = mongoose.model('Vendor', vendorSchema);

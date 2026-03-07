@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { getBookmarks, toggleBookmark, deleteBookmark } from '../../api/bookmarkApi';
 import { getNotes, createNote, updateNote, deleteNote } from '../../api/noteApi';
 import { getHighlights, deleteHighlight } from '../../api/highlightApi';
+import useFocusTrap from '../../hooks/useFocusTrap';
 import toast from 'react-hot-toast';
 import {
   FiBookmark,
@@ -27,6 +28,7 @@ const HIGHLIGHT_COLORS = {
 };
 
 const StudySidebar = ({ bookId, currentPage, onPageJump, isOpen, onClose }) => {
+  const focusTrapRef = useFocusTrap(isOpen);
   const [tab, setTab] = useState('bookmarks');
   const [bookmarks, setBookmarks] = useState([]);
   const [notes, setNotes] = useState([]);
@@ -127,20 +129,29 @@ const StudySidebar = ({ bookId, currentPage, onPageJump, isOpen, onClose }) => {
   const isCurrentPageBookmarked = bookmarks.some((b) => b.pageNumber === currentPage);
 
   return (
-    <div className="fixed right-0 top-0 bottom-0 w-full sm:w-80 bg-gray-900 border-l border-gray-700 z-50 flex flex-col shadow-2xl">
+    <div
+      ref={focusTrapRef}
+      role="complementary"
+      aria-label="Study tools"
+      className="fixed right-0 top-0 bottom-0 w-full sm:w-80 bg-gray-900 border-l border-gray-700 z-50 flex flex-col shadow-2xl"
+    >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700">
-        <h3 className="text-white font-semibold text-sm">Study Tools</h3>
-        <button onClick={onClose} className="text-gray-400 hover:text-white p-1">
+        <h3 className="text-white font-semibold text-sm" id="study-sidebar-title">Study Tools</h3>
+        <button onClick={onClose} className="text-gray-400 hover:text-white p-1" aria-label="Close study tools">
           <FiX className="text-lg" />
         </button>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-700">
+      <div className="flex border-b border-gray-700" role="tablist" aria-label="Study tool tabs">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`tabpanel-${id}`}
+            id={`tab-${id}`}
             onClick={() => setTab(id)}
             className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 text-xs font-medium transition-colors ${
               tab === id
@@ -154,7 +165,7 @@ const StudySidebar = ({ bookId, currentPage, onPageJump, isOpen, onClose }) => {
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto p-3">
+      <div className="flex-1 overflow-y-auto p-3" role="tabpanel" id={`tabpanel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {/* Bookmarks tab */}
         {tab === 'bookmarks' && (
           <div className="space-y-2">

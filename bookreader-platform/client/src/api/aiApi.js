@@ -17,3 +17,9 @@ export const explainConcept = (bookId, concept) =>
 
 export const translatePage = (bookId, pageNumber) =>
   api.post('/ai/translate', { bookId, pageNumber });
+
+export const defineWord = (bookId, word) =>
+  api.post('/ai/define', { bookId, word });
+
+export const getPageText = (bookId, pageNumber) =>
+  api.post('/ai/page-text', { bookId, pageNumber });

@@ -18,6 +18,12 @@ if (typeof globalThis.ImageData === 'undefined') {
 // Use pdfjs-dist v3 legacy build (CommonJS, Node.js compatible)
 const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
 
+// Configure standard fonts path so pdfjs can render Helvetica, Times, Courier, etc.
+const standardFontsDir = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts');
+if (fs.existsSync(standardFontsDir)) {
+  pdfjsLib.GlobalWorkerOptions.standardFontDataUrl = standardFontsDir + '/';
+}
+
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
 const RENDER_DIR = path.join(UPLOAD_DIR, 'renders');
 
@@ -41,7 +47,11 @@ const renderPage = async (pdfPath, pageNumber, bookId) => {
 
   const fullPath = path.resolve(pdfPath);
   const data = new Uint8Array(fs.readFileSync(fullPath));
-  const doc = await pdfjsLib.getDocument({ data, useSystemFonts: true }).promise;
+  const doc = await pdfjsLib.getDocument({
+    data,
+    useSystemFonts: true,
+    standardFontDataUrl: standardFontsDir + '/',
+  }).promise;
 
   if (pageNumber < 1 || pageNumber > doc.numPages) {
     throw new Error(`Page ${pageNumber} out of range. Book has ${doc.numPages} pages.`);
