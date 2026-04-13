@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const { APP_NAME } = require('../utils/constants');
 
 let transporter = null;
 
@@ -38,7 +39,7 @@ const sendPurchaseReceipt = async (order, user, book) => {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="text-align: center; margin-bottom: 30px;">
-        <h1 style="color: #4F46E5; margin: 0;">StudyWithPathShala</h1>
+        <h1 style="color: #4F46E5; margin: 0;">${APP_NAME}</h1>
         <p style="color: #6B7280; margin-top: 5px;">Purchase Receipt</p>
       </div>
 
@@ -70,11 +71,11 @@ const sendPurchaseReceipt = async (order, user, book) => {
       </div>
 
       <p style="color: #6B7280; font-size: 14px; text-align: center;">
-        You can now read the full book on StudyWithPathShala.
+        You can now read the full book on ${APP_NAME}.
       </p>
 
       <div style="text-align: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid #E5E7EB;">
-        <p style="color: #9CA3AF; font-size: 12px;">&copy; ${new Date().getFullYear()} StudyWithPathShala. All rights reserved.</p>
+        <p style="color: #9CA3AF; font-size: 12px;">&copy; ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</p>
       </div>
     </div>
   `;
@@ -87,4 +88,46 @@ const sendPurchaseReceipt = async (order, user, book) => {
   });
 };
 
-module.exports = { sendPurchaseReceipt };
+const sendTeacherInvite = async (email, universityName, teacherName, inviteToken, setupUrl) => {
+  const mailer = getTransporter();
+
+  if (!mailer) {
+    console.log(`[DEV] Teacher invite for ${email}: University: ${universityName}, Setup URL: ${setupUrl}`);
+    return;
+  }
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="text-align: center; margin-bottom: 30px;">
+        <h1 style="color: #4F46E5; margin: 0;">${APP_NAME}</h1>
+        <p style="color: #6B7280; margin-top: 5px;">Teacher Invitation</p>
+      </div>
+
+      <div style="background: #F9FAFB; border-radius: 12px; padding: 24px; margin-bottom: 20px;">
+        <h2 style="color: #111827; margin-top: 0;">Welcome, ${teacherName}!</h2>
+        <p style="color: #4B5563;">You have been invited by <strong>${universityName}</strong> to join ${APP_NAME} as a teacher.</p>
+
+        <p style="color: #4B5563;">Click the button below to set up your account and create your password. This link expires in <strong>24 hours</strong>.</p>
+
+        <div style="text-align: center; margin-top: 24px;">
+          <a href="${setupUrl}" style="background: #4F46E5; color: #FFF; padding: 14px 32px; border-radius: 8px; text-decoration: none; display: inline-block; font-weight: 600; font-size: 16px;">Set Up Your Account</a>
+        </div>
+
+        <p style="color: #9CA3AF; font-size: 12px; margin-top: 16px; text-align: center;">If the button doesn't work, copy this link:<br/>${setupUrl}</p>
+      </div>
+
+      <div style="text-align: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid #E5E7EB;">
+        <p style="color: #9CA3AF; font-size: 12px;">&copy; ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.</p>
+      </div>
+    </div>
+  `;
+
+  await mailer.sendMail({
+    from: process.env.SMTP_FROM || '"StudyWithPathShala" <noreply@studywithpathshala.com>',
+    to: email,
+    subject: `You're invited to teach on ${APP_NAME} - ${universityName}`,
+    html,
+  });
+};
+
+module.exports = { sendPurchaseReceipt, sendTeacherInvite };

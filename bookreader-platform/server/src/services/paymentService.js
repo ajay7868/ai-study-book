@@ -24,7 +24,14 @@ const verifyRazorpaySignature = (orderId, paymentId, signature) => {
     .update(body)
     .digest('hex');
 
-  return expectedSignature === signature;
+  try {
+    return crypto.timingSafeEqual(
+      Buffer.from(expectedSignature, 'utf8'),
+      Buffer.from(signature, 'utf8')
+    );
+  } catch {
+    return false;
+  }
 };
 
 module.exports = { createRazorpayOrder, verifyRazorpaySignature };

@@ -14,7 +14,7 @@ const vendorSchema = new mongoose.Schema(
     password: {
       type: String,
       required: [true, 'Password is required'],
-      minlength: [6, 'Min 6 characters'],
+      minlength: [8, 'Password must be at least 8 characters'],
       select: false,
     },
     name: {
@@ -98,10 +98,37 @@ const vendorSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const { BCRYPT_ROUNDS } = require('../utils/constants');
+
 vendorSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
-  this.password = await bcrypt.hash(this.password, 12);
+  this.password = await bcrypt.hash(this.password, BCRYPT_ROUNDS);
 });
+
+// Encrypt sensitive bank details before saving
+const { encrypt, decrypt } = require('../utils/encryption');
+const ENCRYPTED_BANK_FIELDS = ['accountNumber', 'ifscCode', 'upiId'];
+
+vendorSchema.pre('save', function () {
+  if (!this.isModified('bankDetails')) return;
+  for (const field of ENCRYPTED_BANK_FIELDS) {
+    const val = this.bankDetails[field];
+    if (val && val !== '' && !val.includes(':')) {
+      this.bankDetails[field] = encrypt(val);
+    }
+  }
+});
+
+// Decrypt bank details when reading
+vendorSchema.methods.getDecryptedBankDetails = function () {
+  const details = this.bankDetails.toObject ? this.bankDetails.toObject() : { ...this.bankDetails };
+  for (const field of ENCRYPTED_BANK_FIELDS) {
+    if (details[field]) {
+      details[field] = decrypt(details[field]);
+    }
+  }
+  return details;
+};
 
 vendorSchema.methods.comparePassword = async function (candidate) {
   return bcrypt.compare(candidate, this.password);

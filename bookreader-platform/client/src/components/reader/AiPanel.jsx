@@ -1,15 +1,18 @@
 import { useState, useRef, useEffect } from 'react';
-import { askQuestion, summarizePage, generateQuiz, generateFlashcards, translatePage } from '../../api/aiApi';
+import { useNavigate } from 'react-router-dom';
+import { askQuestion, summarizePage, generateQuiz, generateFlashcards, translatePage, getAIUsage } from '../../api/aiApi';
 import { getPageDoubts, askDoubt, upvoteDoubt } from '../../api/doubtApi';
 import useFocusTrap from '../../hooks/useFocusTrap';
 import toast from 'react-hot-toast';
 import {
   FiX, FiSend, FiFileText, FiHelpCircle, FiList, FiRotateCw,
   FiGlobe, FiVolume2, FiVolumeX, FiMessageCircle, FiThumbsUp,
+  FiZap, FiLock, FiArrowRight,
 } from 'react-icons/fi';
 
 const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
   const focusTrapRef = useFocusTrap(isOpen);
+  const navigate = useNavigate();
   const [messages, setMessages] = useState([
     { role: 'ai', content: 'Hi! I\'m your AI study assistant. Ask me anything about this book, or use the quick actions below.' },
   ]);
@@ -22,26 +25,71 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
   const [flashcardFlipped, setFlashcardFlipped] = useState(false);
   const messagesEndRef = useRef(null);
 
+  // Quota state
+  const [quota, setQuota] = useState(null);
+  const [showUpgrade, setShowUpgrade] = useState(null); // null or { reason, feature }
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Fetch quota on open
+  useEffect(() => {
+    if (isOpen) {
+      getAIUsage().then((res) => setQuota(res.data.data)).catch(() => {});
+    }
+  }, [isOpen]);
+
   const addMessage = (role, content) => {
     setMessages((prev) => [...prev, { role, content }]);
+  };
+
+  // Update quota from API response
+  const updateQuota = (responseData) => {
+    if (responseData?.quota) {
+      setQuota((prev) => prev ? {
+        ...prev,
+        daily: {
+          ...prev.daily,
+          used: responseData.quota.used,
+          remaining: responseData.quota.remaining,
+        },
+      } : prev);
+    }
+  };
+
+  // Handle AI errors — show upgrade prompt for 403/429
+  const handleAiError = (err, feature) => {
+    const status = err.response?.status;
+    const message = err.response?.data?.message || 'Something went wrong.';
+
+    if (status === 403) {
+      // Feature gated — needs subscription
+      setShowUpgrade({ reason: 'feature', feature, message });
+      addMessage('ai', `${feature} requires a subscription to access.`);
+    } else if (status === 429) {
+      // Quota exhausted
+      setShowUpgrade({ reason: 'quota', feature, message });
+      addMessage('ai', 'You\'ve used all your AI requests for today.');
+    } else {
+      addMessage('ai', message);
+    }
   };
 
   const handleAsk = async () => {
     if (!input.trim() || loading) return;
     const question = input.trim();
     setInput('');
+    setShowUpgrade(null);
     addMessage('user', question);
     setLoading(true);
 
     try {
       const res = await askQuestion(bookId, currentPage, question);
       addMessage('ai', res.data.data.answer);
+      updateQuota(res.data.data);
     } catch (err) {
-      addMessage('ai', err.response?.data?.message || 'Failed to get answer. Check if GEMINI_API_KEY is configured.');
+      handleAiError(err, 'Ask AI');
     } finally {
       setLoading(false);
     }
@@ -49,12 +97,14 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
 
   const handleSummarize = async () => {
     setLoading(true);
+    setShowUpgrade(null);
     addMessage('user', `Summarize page ${currentPage}`);
     try {
       const res = await summarizePage(bookId, currentPage);
       addMessage('ai', res.data.data.summary);
+      updateQuota(res.data.data);
     } catch (err) {
-      addMessage('ai', err.response?.data?.message || 'Failed to generate summary.');
+      handleAiError(err, 'Summarize');
     } finally {
       setLoading(false);
     }
@@ -62,12 +112,14 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
 
   const handleQuiz = async () => {
     setLoading(true);
+    setShowUpgrade(null);
     setQuizData(null);
     setQuizAnswers({});
     addMessage('user', `Generate quiz from page ${currentPage}`);
     try {
       const res = await generateQuiz(bookId, currentPage, 5);
       const questions = res.data.data.questions;
+      updateQuota(res.data.data);
       if (questions && questions.length > 0 && questions[0].question !== 'Quiz generation failed. Try again.') {
         setQuizData(questions);
         addMessage('ai', 'Quiz ready! Answer the questions below.');
@@ -75,7 +127,7 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
         addMessage('ai', 'Could not generate quiz from this page. Try a different page with more text content.');
       }
     } catch (err) {
-      addMessage('ai', err.response?.data?.message || 'Failed to generate quiz.');
+      handleAiError(err, 'Quiz');
     } finally {
       setLoading(false);
     }
@@ -83,6 +135,7 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
 
   const handleFlashcards = async () => {
     setLoading(true);
+    setShowUpgrade(null);
     setFlashcardData(null);
     setFlashcardIndex(0);
     setFlashcardFlipped(false);
@@ -90,6 +143,7 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
     try {
       const res = await generateFlashcards(bookId, currentPage, 5);
       const cards = res.data.data.flashcards;
+      updateQuota(res.data.data);
       if (cards && cards.length > 0 && cards[0].front !== 'Flashcard generation failed') {
         setFlashcardData(cards);
         addMessage('ai', `${cards.length} flashcards ready! Tap to flip.`);
@@ -97,27 +151,28 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
         addMessage('ai', 'Could not generate flashcards. Try a different page.');
       }
     } catch (err) {
-      addMessage('ai', err.response?.data?.message || 'Failed to generate flashcards.');
+      handleAiError(err, 'Flashcards');
     } finally {
       setLoading(false);
     }
   };
 
-  // Hindi translation
   const handleTranslate = async () => {
     setLoading(true);
+    setShowUpgrade(null);
     addMessage('user', `Translate page ${currentPage} to Hindi`);
     try {
       const res = await translatePage(bookId, currentPage);
       addMessage('ai', res.data.data.translated);
+      updateQuota(res.data.data);
     } catch (err) {
-      addMessage('ai', err.response?.data?.message || 'Translation failed.');
+      handleAiError(err, 'Translate');
     } finally {
       setLoading(false);
     }
   };
 
-  // Voice - Text to Speech
+  // Voice
   const [speaking, setSpeaking] = useState(false);
   const handleVoice = () => {
     if (speaking) {
@@ -125,7 +180,6 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
       setSpeaking(false);
       return;
     }
-    // Read the last AI message
     const lastAi = [...messages].reverse().find((m) => m.role === 'ai');
     if (!lastAi) return;
     const utterance = new SpeechSynthesisUtterance(lastAi.content);
@@ -161,7 +215,7 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
       addMessage('ai', doubt.aiAnswer + (fromCache ? '\n\n(Previously answered — from Doubt Board)' : ''));
       fetchDoubts();
     } catch (err) {
-      addMessage('ai', err.response?.data?.message || 'Failed to resolve doubt.');
+      handleAiError(err, 'Doubt');
     } finally {
       setLoading(false);
     }
@@ -175,6 +229,12 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
 
   const selectQuizAnswer = (qIdx, aIdx) => {
     setQuizAnswers((prev) => ({ ...prev, [qIdx]: aIdx }));
+  };
+
+  // Check if a feature is locked for this user's tier
+  const isLocked = (feature) => {
+    if (!quota?.features) return false;
+    return !quota.features.includes(feature);
   };
 
   if (!isOpen) return null;
@@ -197,6 +257,35 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
         </button>
       </div>
 
+      {/* Quota bar */}
+      {quota && (
+        <div className="px-4 py-2 border-b border-gray-800 bg-gray-900/50">
+          <div className="flex items-center justify-between text-[10px] mb-1">
+            <span className="text-gray-400 flex items-center gap-1">
+              <FiZap className="text-amber-400" />
+              {quota.daily.used}/{quota.daily.limit} requests today
+            </span>
+            <span className={`font-medium capitalize px-1.5 py-0.5 rounded text-[9px] ${
+              quota.tier === 'free' ? 'bg-gray-800 text-gray-400' :
+              quota.tier === 'subscribed' ? 'bg-indigo-900/50 text-indigo-300' :
+              'bg-amber-900/50 text-amber-300'
+            }`}>
+              {quota.tier}
+            </span>
+          </div>
+          <div className="h-1 bg-gray-800 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                quota.daily.remaining <= 2 ? 'bg-red-500' :
+                quota.daily.remaining <= 5 ? 'bg-amber-500' :
+                'bg-indigo-500'
+              }`}
+              style={{ width: `${Math.min(100, (quota.daily.used / quota.daily.limit) * 100)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Quick Actions - Row 1 */}
       <div className="flex gap-2 p-3 pb-1 overflow-x-auto">
         <button onClick={handleSummarize} disabled={loading}
@@ -204,19 +293,25 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
           <FiFileText /> Summarize
         </button>
         <button onClick={handleQuiz} disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 text-gray-300 text-xs rounded-full hover:bg-gray-700 whitespace-nowrap disabled:opacity-50">
-          <FiHelpCircle /> Quiz Me
+          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-full whitespace-nowrap disabled:opacity-50 ${
+            isLocked('quiz') ? 'bg-gray-800/50 text-gray-500' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+          }`}>
+          {isLocked('quiz') ? <FiLock className="text-[10px]" /> : <FiHelpCircle />} Quiz Me
         </button>
         <button onClick={handleFlashcards} disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 text-gray-300 text-xs rounded-full hover:bg-gray-700 whitespace-nowrap disabled:opacity-50">
-          <FiList /> Flashcards
+          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-full whitespace-nowrap disabled:opacity-50 ${
+            isLocked('flashcards') ? 'bg-gray-800/50 text-gray-500' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+          }`}>
+          {isLocked('flashcards') ? <FiLock className="text-[10px]" /> : <FiList />} Flashcards
         </button>
       </div>
       {/* Quick Actions - Row 2 */}
       <div className="flex gap-2 px-3 pb-3 pt-1 border-b border-gray-700 overflow-x-auto">
         <button onClick={handleTranslate} disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-900 text-indigo-300 text-xs rounded-full hover:bg-indigo-800 whitespace-nowrap disabled:opacity-50">
-          <FiGlobe /> Hindi
+          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-full whitespace-nowrap disabled:opacity-50 ${
+            isLocked('translate') ? 'bg-gray-800/50 text-gray-500' : 'bg-indigo-900 text-indigo-300 hover:bg-indigo-800'
+          }`}>
+          {isLocked('translate') ? <FiLock className="text-[10px]" /> : <FiGlobe />} Hindi
         </button>
         <button onClick={handleVoice}
           className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-full whitespace-nowrap ${speaking ? 'bg-red-900 text-red-300' : 'bg-green-900 text-green-300 hover:bg-green-800'}`}>
@@ -227,6 +322,40 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
           <FiMessageCircle /> Doubts ({doubts.length})
         </button>
       </div>
+
+      {/* Upgrade Prompt — shows when feature is locked or quota exhausted */}
+      {showUpgrade && (
+        <div className="mx-3 mt-3 p-3 rounded-xl border border-indigo-500/30 bg-gradient-to-br from-indigo-950/80 to-purple-950/80">
+          <div className="flex items-start gap-2.5">
+            <div className="p-2 rounded-lg bg-indigo-500/20 shrink-0">
+              {showUpgrade.reason === 'quota' ? (
+                <FiZap className="text-amber-400" />
+              ) : (
+                <FiLock className="text-indigo-400" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-white text-xs font-semibold">
+                {showUpgrade.reason === 'quota' ? 'Daily limit reached' : `${showUpgrade.feature} is a Pro feature`}
+              </p>
+              <p className="text-indigo-200/60 text-[11px] mt-0.5">
+                {showUpgrade.reason === 'quota'
+                  ? 'Subscribe to get 50 AI requests/day + Quiz, Flashcards & Hindi translation.'
+                  : 'Upgrade to unlock Quiz Me, Flashcards, Hindi Translation and 5x more daily AI requests.'}
+              </p>
+              <button
+                onClick={() => { onClose(); navigate('/pricing'); }}
+                className="mt-2 flex items-center gap-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium rounded-lg transition-colors"
+              >
+                View Plans <FiArrowRight className="text-[10px]" />
+              </button>
+            </div>
+            <button onClick={() => setShowUpgrade(null)} className="text-gray-500 hover:text-gray-300 shrink-0">
+              <FiX className="text-sm" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Doubt Board */}
       {showDoubts && (

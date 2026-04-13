@@ -51,9 +51,12 @@ const getUsers = asyncHandler(async (req, res) => {
 
   const filter = {};
   if (search) {
+    const raw = String(search).slice(0, 64);
+    const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(escaped, 'i');
     filter.$or = [
-      { phone: { $regex: search, $options: 'i' } },
-      { name: { $regex: search, $options: 'i' } },
+      { phone: { $regex: re } },
+      { name: { $regex: re } },
     ];
   }
 

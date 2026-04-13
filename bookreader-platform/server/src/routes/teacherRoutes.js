@@ -1,0 +1,39 @@
+const express = require('express');
+const router = express.Router();
+const {
+  teacherLogin, setPassword,
+  getTeacherProfile, updateTeacherProfile,
+  getMyBooks, uploadBook, updateMyBook, deleteMyBook, setBookVisibility,
+  getReadsAnalytics, getOverviewAnalytics,
+  getUniversityStreams, getSemesters, getCourses,
+} = require('../controllers/teacherController');
+const { teacherAuth } = require('../middleware/teacherMiddleware');
+const { bookUpload, validateFileContent } = require('../middleware/uploadMiddleware');
+const { authLimiter } = require('../middleware/rateLimiter');
+const { validateObjectId } = require('../middleware/validate');
+
+// Public
+router.post('/login', authLimiter, teacherLogin);
+router.post('/set-password', authLimiter, setPassword);
+
+// Protected
+router.get('/me', teacherAuth, getTeacherProfile);
+router.put('/me', teacherAuth, updateTeacherProfile);
+
+// Books
+router.get('/books', teacherAuth, getMyBooks);
+router.post('/books', teacherAuth, bookUpload, validateFileContent, uploadBook);
+router.put('/books/:id', teacherAuth, validateObjectId('id'), bookUpload, validateFileContent, updateMyBook);
+router.delete('/books/:id', teacherAuth, validateObjectId('id'), deleteMyBook);
+router.put('/books/:id/visibility', teacherAuth, validateObjectId('id'), setBookVisibility);
+
+// Analytics
+router.get('/analytics/reads', teacherAuth, getReadsAnalytics);
+router.get('/analytics/overview', teacherAuth, getOverviewAnalytics);
+
+// Curriculum (read-only)
+router.get('/streams', teacherAuth, getUniversityStreams);
+router.get('/streams/:streamId/semesters', teacherAuth, validateObjectId('streamId'), getSemesters);
+router.get('/semesters/:semesterId/courses', teacherAuth, validateObjectId('semesterId'), getCourses);
+
+module.exports = router;

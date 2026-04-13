@@ -53,7 +53,7 @@ const validateAndLogin = (vendor) => {
     token,
     vendor: {
       id: vendor._id, email: vendor.email, name: vendor.name,
-      businessName: vendor.businessName, status: vendor.status,
+      businessName: vendor.businessName, businessType: vendor.businessType, status: vendor.status,
     },
   };
 };

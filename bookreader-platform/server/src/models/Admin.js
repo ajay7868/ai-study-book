@@ -14,7 +14,7 @@ const adminSchema = new mongoose.Schema(
     password: {
       type: String,
       required: [true, 'Password is required'],
-      minlength: [6, 'Password must be at least 6 characters'],
+      minlength: [8, 'Password must be at least 8 characters'],
       select: false,
     },
     name: {
@@ -31,10 +31,12 @@ const adminSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+const { BCRYPT_ROUNDS } = require('../utils/constants');
+
 // Hash password before saving
 adminSchema.pre('save', async function () {
   if (!this.isModified('password')) return;
-  this.password = await bcrypt.hash(this.password, 12);
+  this.password = await bcrypt.hash(this.password, BCRYPT_ROUNDS);
 });
 
 // Compare password method

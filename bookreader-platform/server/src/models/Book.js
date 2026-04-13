@@ -108,6 +108,37 @@ const bookSchema = new mongoose.Schema(
       default: 0,
       min: [0, 'Audio price cannot be negative'],
     },
+    // University & Teacher fields
+    visibility: {
+      type: String,
+      enum: ['public_free', 'public_paid', 'private'],
+      default: 'public_paid',
+    },
+    university: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Vendor',
+      default: null,
+    },
+    teacher: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Teacher',
+      default: null,
+    },
+    stream: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Stream',
+      default: null,
+    },
+    semester: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Semester',
+      default: null,
+    },
+    course: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Course',
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -134,5 +165,6 @@ bookSchema.index({ title: 'text', author: 'text', description: 'text' });
 bookSchema.index({ category: 1 });
 bookSchema.index({ isFree: 1 });
 bookSchema.index({ isPublished: 1 });
+bookSchema.index({ university: 1, visibility: 1 });
 
 module.exports = mongoose.model('Book', bookSchema);

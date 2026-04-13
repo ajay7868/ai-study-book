@@ -5,8 +5,7 @@
  * Usage: node src/scripts/seedBooks.js
  */
 
-require('dotenv').config();
-const mongoose = require('mongoose');
+const { connectForScript, disconnectScript } = require('./scriptMongo');
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -230,8 +229,7 @@ async function getPageCount(pdfPath) {
 // ====== MAIN SEED FUNCTION ======
 async function seedBooks() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('Connected to MongoDB\n');
+    await connectForScript();
 
     // 1. Seed categories
     console.log('--- Seeding Categories ---');
@@ -343,9 +341,15 @@ async function seedBooks() {
     console.log(`  Total books in DB: ${await Book.countDocuments()}`);
     console.log('\nDone!');
 
+    await disconnectScript();
     process.exit(0);
   } catch (error) {
     console.error('Fatal error:', error.message);
+    try {
+      await disconnectScript();
+    } catch (_) {
+      /* ignore */
+    }
     process.exit(1);
   }
 }

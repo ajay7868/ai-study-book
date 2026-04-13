@@ -221,6 +221,8 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         onPageChange={loadPage}
         onZoomChange={setZoom}
         isRtl={isRtl}
+        bookTitle={readerInfo?.title}
+        bookAuthor={readerInfo?.author}
         extraButtons={
           isAuthenticated && (
             <div className="flex items-center gap-0.5 flex-wrap">

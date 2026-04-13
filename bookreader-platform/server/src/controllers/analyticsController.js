@@ -50,22 +50,35 @@ const endSession = asyncHandler(async (req, res) => {
 // @desc    Heartbeat to keep session alive
 // @route   PUT /api/analytics/session/:sessionId/heartbeat
 const heartbeat = asyncHandler(async (req, res) => {
-  const session = await ReadingSession.findOne({
-    _id: req.params.sessionId,
-    user: req.user.id,
-    endedAt: null,
-  });
+  // Atomic pipeline update avoids VersionError when multiple heartbeats overlap (read-modify-save races).
+  const $set = {
+    durationSeconds: {
+      $round: [{ $divide: [{ $subtract: ['$$NOW', '$startedAt'] }, 1000] }, 0],
+    },
+    updatedAt: '$$NOW',
+  };
 
-  if (!session) {
+  const currentPage = req.body.currentPage;
+  if (currentPage != null && currentPage !== '') {
+    const p = Number(currentPage);
+    if (!Number.isNaN(p)) {
+      $set.pagesViewed = { $setUnion: [{ $ifNull: ['$pagesViewed', []] }, [p]] };
+    }
+  }
+
+  const updated = await ReadingSession.findOneAndUpdate(
+    {
+      _id: req.params.sessionId,
+      user: req.user.id,
+      endedAt: null,
+    },
+    [{ $set }],
+    { new: true, updatePipeline: true }
+  );
+
+  if (!updated) {
     return res.status(200).json(new ApiResponse(200, { active: false }));
   }
-
-  // Update duration
-  session.durationSeconds = Math.round((new Date() - session.startedAt) / 1000);
-  if (req.body.currentPage) {
-    session.pagesViewed = [...new Set([...(session.pagesViewed || []), req.body.currentPage])];
-  }
-  await session.save();
 
   res.status(200).json(new ApiResponse(200, { active: true }));
 });

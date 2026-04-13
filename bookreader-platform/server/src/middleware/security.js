@@ -58,18 +58,42 @@ const sanitizeValues = (obj) => {
 };
 
 /**
+ * Sanitize query params by checking for MongoDB operator injection.
+ * Express 5 makes req.query read-only, so we validate-and-reject
+ * rather than modify.
+ */
+const hasDangerousKeys = (obj) => {
+  if (!obj || typeof obj !== 'object') return false;
+  for (const key of Object.keys(obj)) {
+    if (key.startsWith('$') || key.includes('.')) return true;
+    if (typeof obj[key] === 'object' && obj[key] !== null && hasDangerousKeys(obj[key])) return true;
+  }
+  return false;
+};
+
+/**
  * Combined security middleware for Express 5.
- * Only sanitizes req.body (which is writable).
- * req.query and req.params are read-only in Express 5 but are
- * already parsed safely by Express — they don't contain $ operators
- * from URL query strings.
+ * - Sanitizes req.body (writable) — strips $ operators and XSS
+ * - Validates req.query (read-only in Express 5) — rejects if suspicious
  */
 const securityMiddleware = (req, res, next) => {
-  // Sanitize req.body (the only writable and dangerous input)
+  // Sanitize req.body
   if (req.body && typeof req.body === 'object') {
     req.body = stripMongoOperators(req.body);
     req.body = sanitizeValues(req.body);
   }
+
+  // Reject requests with MongoDB operators in query string
+  if (req.query && hasDangerousKeys(req.query)) {
+    const logger = require('../config/logger');
+    logger.warn('Blocked suspicious query parameters', {
+      ip: req.ip,
+      path: req.path,
+      query: JSON.stringify(req.query).substring(0, 200),
+    });
+    return res.status(400).json({ success: false, message: 'Invalid query parameters' });
+  }
+
   next();
 };
 

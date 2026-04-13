@@ -8,6 +8,7 @@ import Loader from '../components/common/Loader';
 import MoodSearch from '../components/books/MoodSearch';
 import { useAuth } from '../context/AuthContext';
 import { FiSearch, FiX, FiFilter, FiGrid, FiList, FiBookOpen, FiSliders } from 'react-icons/fi';
+import { formatPrice } from '../utils/formatters';
 
 const BookBrowsePage = () => {
   const { isAuthenticated } = useAuth();
@@ -339,7 +340,7 @@ const BookBrowsePage = () => {
                       )}
                       <div className="flex items-center gap-3 mt-2">
                         <span className={`text-sm font-bold ${book.isFree ? 'text-green-600' : 'text-gray-900'}`}>
-                          {book.isFree ? 'Free' : `₹${book.price}`}
+                          {book.isFree ? 'Free' : formatPrice(book.price)}
                         </span>
                         {book.averageRating > 0 && (
                           <span className="text-xs text-gray-400">★ {book.averageRating.toFixed(1)}</span>

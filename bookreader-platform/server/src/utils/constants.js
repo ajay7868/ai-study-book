@@ -1,12 +1,130 @@
+/**
+ * Centralized application configuration.
+ *
+ * Every tunable value lives here — nothing is hardcoded in controllers,
+ * middleware, or services. Values are read from environment variables
+ * with sensible defaults so the app works out-of-the-box in development.
+ *
+ * To change any value in production, set the corresponding env var.
+ */
+
+const env = (key, fallback) => process.env[key] || fallback;
+const envInt = (key, fallback) => parseInt(process.env[key]) || fallback;
+
 module.exports = {
-  OTP_EXPIRY_MINUTES: parseInt(process.env.OTP_EXPIRY_MINUTES) || 5,
-  OTP_MAX_ATTEMPTS: parseInt(process.env.OTP_MAX_ATTEMPTS) || 3,
-  MAX_PDF_SIZE: parseInt(process.env.MAX_PDF_SIZE) || 52428800,
-  MAX_COVER_SIZE: parseInt(process.env.MAX_COVER_SIZE) || 5242880,
-  UPLOAD_DIR: process.env.UPLOAD_DIR || './uploads',
+
+  // ── Branding ──────────────────────────────────────────────
+  APP_NAME: env('APP_NAME', 'StudyWithPathShala'),
+  APP_DOMAIN: env('APP_DOMAIN', 'studywithpathshala.com'),
+
+  // ── File Uploads ──────────────────────────────────────────
+  UPLOAD_DIR: env('UPLOAD_DIR', './uploads'),
+  MAX_PDF_SIZE: envInt('MAX_PDF_SIZE', 52428800),       // 50MB
+  MAX_COVER_SIZE: envInt('MAX_COVER_SIZE', 5242880),    // 5MB
+
+  // ── OTP ───────────────────────────────────────────────────
+  OTP_EXPIRY_MINUTES: envInt('OTP_EXPIRY_MINUTES', 5),
+  OTP_MAX_ATTEMPTS: envInt('OTP_MAX_ATTEMPTS', 3),
+  OTP_LENGTH: envInt('OTP_LENGTH', 6),
+
+  // ── Pagination ────────────────────────────────────────────
   PAGINATION: {
     DEFAULT_PAGE: 1,
-    DEFAULT_LIMIT: 12,
-    MAX_LIMIT: 50,
+    DEFAULT_LIMIT: envInt('PAGINATION_DEFAULT_LIMIT', 12),
+    MAX_LIMIT: envInt('PAGINATION_MAX_LIMIT', 50),
   },
+
+  // ── Security ──────────────────────────────────────────────
+  BCRYPT_ROUNDS: envInt('BCRYPT_ROUNDS', 12),
+  BCRYPT_OTP_ROUNDS: envInt('BCRYPT_OTP_ROUNDS', 10),
+  CSRF_TOKEN_MAX_AGE_MS: envInt('CSRF_TOKEN_MAX_AGE_MS', 60 * 60 * 1000),  // 1 hour
+  BODY_SIZE_LIMIT: env('BODY_SIZE_LIMIT', '100kb'),
+
+  // ── Rate Limiting ─────────────────────────────────────────
+  RATE_LIMIT: {
+    OTP:       { windowMs: envInt('RATE_LIMIT_OTP_WINDOW_MS', 15 * 60 * 1000),     max: envInt('RATE_LIMIT_OTP_MAX', 5) },
+    AUTH:      { windowMs: envInt('RATE_LIMIT_AUTH_WINDOW_MS', 15 * 60 * 1000),     max: envInt('RATE_LIMIT_AUTH_MAX', 10) },
+    GLOBAL:    { windowMs: envInt('RATE_LIMIT_GLOBAL_WINDOW_MS', 60 * 1000),        max: envInt('RATE_LIMIT_GLOBAL_MAX', 100) },
+    WRITE:     { windowMs: envInt('RATE_LIMIT_WRITE_WINDOW_MS', 10 * 60 * 1000),    max: envInt('RATE_LIMIT_WRITE_MAX', 30) },
+    EXPENSIVE: { windowMs: envInt('RATE_LIMIT_EXPENSIVE_WINDOW_MS', 60 * 60 * 1000), max: envInt('RATE_LIMIT_EXPENSIVE_MAX', 10) },
+    STREAM:    { windowMs: envInt('RATE_LIMIT_STREAM_WINDOW_MS', 60 * 1000),        max: envInt('RATE_LIMIT_STREAM_MAX', 20) },
+    AI:        { windowMs: envInt('RATE_LIMIT_AI_WINDOW_MS', 10 * 60 * 1000),       max: envInt('RATE_LIMIT_AI_MAX', 20) },
+    READER:    { windowMs: envInt('RATE_LIMIT_READER_WINDOW_MS', 60 * 1000),        max: envInt('RATE_LIMIT_READER_MAX', 30) },
+  },
+
+  // ── Abuse Protection ──────────────────────────────────────
+  ABUSE: {
+    WINDOW_MS: envInt('ABUSE_WINDOW_MS', 60 * 1000),
+    MAX_REQUESTS: envInt('ABUSE_MAX_REQUESTS', 60),
+    READER_MAX: envInt('ABUSE_READER_MAX', 30),
+    CLEANUP_INTERVAL_MS: envInt('ABUSE_CLEANUP_INTERVAL_MS', 5 * 60 * 1000),
+    // Block durations in minutes: violation level → duration
+    BLOCK_DURATIONS: { 1: 0, 2: 15, 3: 60, 4: 1440, 5: 10080 },
+  },
+
+  // ── Business Logic ────────────────────────────────────────
+  DEFAULT_CURRENCY: env('DEFAULT_CURRENCY', 'INR'),
+  DEFAULT_COMMISSION_RATE: envInt('DEFAULT_COMMISSION_RATE', 30),  // percent
+  INVITE_TOKEN_EXPIRES_HOURS: envInt('INVITE_TOKEN_EXPIRES_HOURS', 24),
+
+  // ── AI ────────────────────────────────────────────────────
+  AI: {
+    INPUT_MAX_LENGTH: envInt('AI_INPUT_MAX_LENGTH', 2000),
+    ANSWER_MAX_WORDS: envInt('AI_ANSWER_MAX_WORDS', 300),
+    QUIZ_COUNT: envInt('AI_QUIZ_COUNT', 5),
+    FLASHCARD_COUNT: envInt('AI_FLASHCARD_COUNT', 5),
+    EXPLAIN_MAX_WORDS: envInt('AI_EXPLAIN_MAX_WORDS', 200),
+
+    // Daily quota per tier
+    QUOTA: {
+      FREE: envInt('AI_QUOTA_FREE', 10),              // Free users: 10 req/day
+      SUBSCRIBED: envInt('AI_QUOTA_SUBSCRIBED', 50),   // Subscribed: 50 req/day
+      PREMIUM_AI: envInt('AI_QUOTA_PREMIUM', 200),     // Premium AI add-on: 200 req/day
+    },
+
+    // Features available per tier (true = allowed)
+    TIER_FEATURES: {
+      FREE: ['ask', 'summarize', 'explain', 'define'],
+      SUBSCRIBED: ['ask', 'summarize', 'explain', 'define', 'quiz', 'flashcards', 'translate'],
+      PREMIUM_AI: ['ask', 'summarize', 'explain', 'define', 'quiz', 'flashcards', 'translate'],
+    },
+  },
+
+  // ── PDF Rendering ─────────────────────────────────────────
+  PDF_RENDER_SCALE: parseFloat(process.env.PDF_RENDER_SCALE) || 2.0,
+
+  // ── Logging ───────────────────────────────────────────────
+  LOG: {
+    SERVICE_NAME: env('LOG_SERVICE_NAME', 'studywithpathshala'),
+    DIR: env('LOG_DIR', '/var/log/studywithpathshala'),
+    ERROR_MAX_SIZE: envInt('LOG_ERROR_MAX_SIZE', 10 * 1024 * 1024),
+    ERROR_MAX_FILES: envInt('LOG_ERROR_MAX_FILES', 5),
+    COMBINED_MAX_SIZE: envInt('LOG_COMBINED_MAX_SIZE', 10 * 1024 * 1024),
+    COMBINED_MAX_FILES: envInt('LOG_COMBINED_MAX_FILES', 10),
+    ACCESS_MAX_SIZE: envInt('LOG_ACCESS_MAX_SIZE', 20 * 1024 * 1024),
+    ACCESS_MAX_FILES: envInt('LOG_ACCESS_MAX_FILES', 5),
+  },
+
+  // ── CSP Allowed Domains ───────────────────────────────────
+  CSP: {
+    SCRIPT_SOURCES: [
+      'https://checkout.razorpay.com',
+      'https://pagead2.googlesyndication.com',
+      'https://adservice.google.com',
+      'https://www.googletagmanager.com',
+    ],
+    STYLE_SOURCES: ['https://fonts.googleapis.com'],
+    IMG_SOURCES: ['https://pagead2.googlesyndication.com', 'https://*.googleusercontent.com'],
+    FRAME_SOURCES: [
+      'https://checkout.razorpay.com',
+      'https://pagead2.googlesyndication.com',
+      'https://googleads.g.doubleclick.net',
+      'https://tpc.googlesyndication.com',
+    ],
+    CONNECT_SOURCES: ['https://api.razorpay.com', 'https://pagead2.googlesyndication.com'],
+    FONT_SOURCES: ['https://fonts.gstatic.com', 'https://cdn.jsdelivr.net'],
+  },
+
+  // ── HSTS ──────────────────────────────────────────────────
+  HSTS_MAX_AGE: envInt('HSTS_MAX_AGE', 31536000),  // 1 year
 };

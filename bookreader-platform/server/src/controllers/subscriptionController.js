@@ -73,18 +73,31 @@ const verifySubscription = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Payment details are required');
   }
 
+  const existing = await UserSubscription.findOne({ razorpayOrderId, user: req.user.id });
+  if (!existing) throw new ApiError(404, 'Subscription not found');
+
+  // Idempotency
+  if (existing.status === 'active') {
+    const populated = await UserSubscription.findById(existing._id).populate('plan', 'name interval duration');
+    return res.status(200).json(new ApiResponse(200, { subscription: populated }, 'Subscription already active'));
+  }
+
+  if (existing.status !== 'pending') {
+    throw new ApiError(400, `Subscription is not payable (status: ${existing.status})`);
+  }
+
   const isValid = verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
 
   if (!isValid) {
     await UserSubscription.findOneAndUpdate(
-      { razorpayOrderId },
+      { _id: existing._id, user: req.user.id, status: 'pending' },
       { status: 'expired' }
     );
     throw new ApiError(400, 'Payment verification failed');
   }
 
   const subscription = await UserSubscription.findOneAndUpdate(
-    { razorpayOrderId, user: req.user.id },
+    { _id: existing._id, razorpayOrderId, user: req.user.id, status: 'pending' },
     {
       razorpayPaymentId,
       status: 'active',
@@ -92,7 +105,7 @@ const verifySubscription = asyncHandler(async (req, res) => {
     { new: true }
   ).populate('plan', 'name interval duration');
 
-  if (!subscription) throw new ApiError(404, 'Subscription not found');
+  if (!subscription) throw new ApiError(409, 'Subscription could not be updated. Please retry.');
 
   res.status(200).json(
     new ApiResponse(200, { subscription }, 'Subscription activated!')
@@ -126,7 +139,6 @@ const cancelSubscription = asyncHandler(async (req, res) => {
 
   if (!subscription) throw new ApiError(404, 'No active subscription found');
 
-  subscription.status = 'cancelled';
   subscription.cancelledAt = new Date();
   subscription.autoRenew = false;
   await subscription.save();

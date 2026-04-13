@@ -11,15 +11,18 @@ const sanitizeForPrompt = (str) => {
 };
 
 const getModel = () => {
+  // Re-check on every call if not yet initialized (allows adding key after server start)
   if (model) return model;
 
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key') {
+  if (!apiKey || apiKey === 'your_gemini_api_key' || apiKey.trim() === '') {
     return null;
   }
 
   genAI = new GoogleGenerativeAI(apiKey);
-  model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-2.0-flash-lite' });
+  model = genAI.getGenerativeModel({
+    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  });
   return model;
 };
 

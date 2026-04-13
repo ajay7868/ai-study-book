@@ -10,7 +10,7 @@ const {
 const { getVendorPendingQA, answerQuestion } = require('../controllers/authorQAController');
 const { getVendorPromotions, createPromotion, updatePromotion, deletePromotion } = require('../controllers/promotionController');
 const { vendorAuth } = require('../middleware/vendorMiddleware');
-const { bookUpload } = require('../middleware/uploadMiddleware');
+const { bookUpload, validateFileContent } = require('../middleware/uploadMiddleware');
 const { authLimiter, otpLimiter } = require('../middleware/rateLimiter');
 
 // Public - Email login
@@ -29,8 +29,8 @@ router.get('/payouts', vendorAuth, getPayouts);
 
 // Vendor book management
 router.get('/books', vendorAuth, getMyBooks);
-router.post('/books', vendorAuth, bookUpload, uploadBook);
-router.put('/books/:id', vendorAuth, bookUpload, updateMyBook);
+router.post('/books', vendorAuth, bookUpload, validateFileContent, uploadBook);
+router.put('/books/:id', vendorAuth, bookUpload, validateFileContent, updateMyBook);
 router.delete('/books/:id', vendorAuth, deleteMyBook);
 
 // Vendor Q&A

@@ -1,21 +1,10 @@
 const Book = require('../models/Book');
-const User = require('../models/User');
-const UserSubscription = require('../models/UserSubscription');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { renderPage } = require('../services/pdfService');
 const { findBookBySlugOrId } = require('../utils/findBook');
-
-// Helper: check if user has active subscription
-const hasActiveSubscription = async (userId) => {
-  const sub = await UserSubscription.findOne({
-    user: userId,
-    status: 'active',
-    endDate: { $gt: new Date() },
-  });
-  return !!sub;
-};
+const { canAccessBookPage, assertCanAccessBookPage } = require('../utils/bookAccess');
 
 // @desc    Get a single page of a book as PNG
 // @route   GET /api/reader/:bookId/page/:pageNum
@@ -33,36 +22,16 @@ const getPage = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Book not found');
   }
 
-  const bookIdStr = book._id.toString();
-
   if (pageNumber > book.totalPages) {
     throw new ApiError(400, `Page ${pageNumber} exceeds total pages (${book.totalPages})`);
   }
 
-  // Authorization: free OR purchased OR subscribed OR admin
-  if (!book.isFree) {
-    const isPreviewPage = pageNumber <= book.previewPages;
-
-    if (!isPreviewPage) {
-      if (!req.user) {
-        throw new ApiError(401, 'Login required to read beyond preview pages');
-      }
-
-      if (req.user.role === 'user') {
-        const user = await User.findById(req.user.id);
-        const hasPurchased = user.purchasedBooks.some(
-          (pid) => pid.toString() === bookIdStr
-        );
-
-        if (!hasPurchased) {
-          const isSubscribed = await hasActiveSubscription(req.user.id);
-          if (!isSubscribed) {
-            throw new ApiError(403, 'Purchase or subscription required to read this page');
-          }
-        }
-      }
-    }
-  }
+  await assertCanAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber,
+    errorMessage: 'Access to this page is restricted',
+  });
 
   const pngBuffer = await renderPage(book.pdfFile, pageNumber, book._id);
 
@@ -83,38 +52,32 @@ const getBookInfo = asyncHandler(async (req, res) => {
   const { bookId } = req.params;
 
   const book = await findBookBySlugOrId(bookId,
-    'title author slug totalPages previewPages isFree price isPublished language textDirection'
+    'title author slug totalPages previewPages isFree price isPublished language textDirection visibility university'
   );
 
   if (!book || !book.isPublished) {
     throw new ApiError(404, 'Book not found');
   }
 
-  const bookIdStr = book._id.toString();
-  let hasFullAccess = book.isFree;
-
-  if (!book.isFree && req.user && req.user.role === 'user') {
-    const user = await User.findById(req.user.id);
-    const hasPurchased = user.purchasedBooks.some(
-      (pid) => pid.toString() === bookIdStr
-    );
-
-    if (hasPurchased) {
-      hasFullAccess = true;
-    } else {
-      hasFullAccess = await hasActiveSubscription(req.user.id);
-    }
+  const hasPreviewAccess = await canAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber: 1,
+  });
+  if (!hasPreviewAccess) {
+    throw new ApiError(403, 'This book is only available to enrolled university students');
   }
-
-  // Admins always have full access
-  if (req.user && (req.user.role === 'admin' || req.user.role === 'superadmin')) {
-    hasFullAccess = true;
-  }
+  const hasFullAccess = await canAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber: Math.max(book.totalPages || 1, 1),
+  });
 
   // Auto-detect RTL from language code
   const RTL_LANGUAGES = ['ar', 'ur', 'he', 'fa', 'ps'];
   const lang = book.language || 'en';
   const direction = book.textDirection || (RTL_LANGUAGES.includes(lang) ? 'rtl' : 'ltr');
+  const previewPages = book.isFree ? book.totalPages : Math.min(book.previewPages || 0, book.totalPages || 0);
 
   res.status(200).json(
     new ApiResponse(200, {
@@ -123,8 +86,8 @@ const getBookInfo = asyncHandler(async (req, res) => {
       title: book.title,
       author: book.author,
       totalPages: book.totalPages,
-      previewPages: book.isFree ? book.totalPages : book.previewPages,
-      accessiblePages: hasFullAccess ? book.totalPages : book.previewPages,
+      previewPages,
+      accessiblePages: hasFullAccess ? book.totalPages : previewPages,
       hasFullAccess,
       isFree: book.isFree,
       price: book.price,
@@ -139,27 +102,28 @@ const getBookInfo = asyncHandler(async (req, res) => {
 const getOfflineManifest = asyncHandler(async (req, res) => {
   const { bookId } = req.params;
 
-  const book = await findBookBySlugOrId(bookId, 'totalPages isFree previewPages isPublished');
+  const book = await findBookBySlugOrId(bookId, 'totalPages isFree previewPages isPublished visibility university');
   if (!book || !book.isPublished) {
     throw new ApiError(404, 'Book not found');
   }
 
+  const hasPreviewAccess = await canAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber: 1,
+  });
+  if (!hasPreviewAccess) {
+    throw new ApiError(403, 'This book is only available to enrolled university students');
+  }
+
   const bookIdStr = book._id.toString();
-  let accessiblePages = book.isFree ? book.totalPages : book.previewPages;
-
-  if (req.user && req.user.role === 'user') {
-    const user = await User.findById(req.user.id);
-    const hasPurchased = user.purchasedBooks.some(
-      (pid) => pid.toString() === bookIdStr
-    );
-    if (hasPurchased || await hasActiveSubscription(req.user.id)) {
-      accessiblePages = book.totalPages;
-    }
-  }
-
-  if (req.user && (req.user.role === 'admin' || req.user.role === 'superadmin')) {
-    accessiblePages = book.totalPages;
-  }
+  const hasFullAccess = await canAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber: Math.max(book.totalPages || 1, 1),
+  });
+  const previewPages = book.isFree ? book.totalPages : Math.min(book.previewPages || 0, book.totalPages || 0);
+  const accessiblePages = hasFullAccess ? book.totalPages : previewPages;
 
   const pages = [];
   for (let i = 1; i <= accessiblePages; i++) {

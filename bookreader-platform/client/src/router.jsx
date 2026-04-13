@@ -42,8 +42,29 @@ import VendorPromotionsPage from './pages/vendor/VendorPromotionsPage';
 import VendorProfilePage from './pages/vendor/VendorProfilePage';
 import VendorLayout from './layouts/VendorLayout';
 
+// University (under vendor)
+import UniversityCurriculumPage from './pages/vendor/UniversityCurriculumPage';
+import UniversityTeachersPage from './pages/vendor/UniversityTeachersPage';
+import UniversityInviteCodesPage from './pages/vendor/UniversityInviteCodesPage';
+
+// Teacher
+import TeacherLoginPage from './pages/teacher/TeacherLoginPage';
+import TeacherSetPasswordPage from './pages/teacher/TeacherSetPasswordPage';
+import TeacherDashboardPage from './pages/teacher/TeacherDashboardPage';
+import TeacherBooksPage from './pages/teacher/TeacherBooksPage';
+import TeacherUploadPage from './pages/teacher/TeacherUploadPage';
+import TeacherAnalyticsPage from './pages/teacher/TeacherAnalyticsPage';
+import TeacherProfilePage from './pages/teacher/TeacherProfilePage';
+import TeacherLayout from './layouts/TeacherLayout';
+import TeacherRoute from './components/common/TeacherRoute';
+
+// Student University
+import UniversityJoinPage from './pages/UniversityJoinPage';
+import MyUniversitiesPage from './pages/MyUniversitiesPage';
+
 import ProtectedRoute from './components/common/ProtectedRoute';
 import AdminRoute from './components/common/AdminRoute';
+import VendorRoute from './components/common/VendorRoute';
 import AdminLayout from './layouts/AdminLayout';
 
 const router = createBrowserRouter([
@@ -116,7 +137,7 @@ const router = createBrowserRouter([
       { path: 'vendor/register', element: <VendorRegisterPage /> },
       {
         path: 'vendor',
-        element: <VendorLayout />,
+        element: <VendorRoute><VendorLayout /></VendorRoute>,
         children: [
           { index: true, element: <VendorDashboardPage /> },
           { path: 'books', element: <VendorBooksPage /> },
@@ -124,8 +145,32 @@ const router = createBrowserRouter([
           { path: 'analytics', element: <VendorAnalyticsPage /> },
           { path: 'promotions', element: <VendorPromotionsPage /> },
           { path: 'profile', element: <VendorProfilePage /> },
+          // University-specific pages (shown only for institution vendors)
+          { path: 'curriculum', element: <UniversityCurriculumPage /> },
+          { path: 'teachers', element: <UniversityTeachersPage /> },
+          { path: 'invite-codes', element: <UniversityInviteCodesPage /> },
         ],
       },
+
+      // Teacher portal
+      { path: 'teacher/login', element: <TeacherLoginPage /> },
+      { path: 'teacher/set-password', element: <TeacherSetPasswordPage /> },
+      { path: 'teacher/setup', element: <TeacherSetPasswordPage /> },
+      {
+        path: 'teacher',
+        element: <TeacherRoute><TeacherLayout /></TeacherRoute>,
+        children: [
+          { index: true, element: <TeacherDashboardPage /> },
+          { path: 'books', element: <TeacherBooksPage /> },
+          { path: 'books/upload', element: <TeacherUploadPage /> },
+          { path: 'analytics', element: <TeacherAnalyticsPage /> },
+          { path: 'profile', element: <TeacherProfilePage /> },
+        ],
+      },
+
+      // Student university access
+      { path: 'join-university', element: <ProtectedRoute><UniversityJoinPage /></ProtectedRoute> },
+      { path: 'my-universities', element: <ProtectedRoute><MyUniversitiesPage /></ProtectedRoute> },
 
       { path: '*', element: <NotFoundPage /> },
     ],

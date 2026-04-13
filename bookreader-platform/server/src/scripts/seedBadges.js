@@ -1,5 +1,4 @@
-require('dotenv').config();
-const mongoose = require('mongoose');
+const { connectForScript, disconnectScript } = require('./scriptMongo');
 const Badge = require('../models/Badge');
 
 const badges = [
@@ -17,8 +16,7 @@ const badges = [
 
 const seedBadges = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('Connected to MongoDB');
+    await connectForScript();
 
     for (const badge of badges) {
       await Badge.findOneAndUpdate(
@@ -30,9 +28,15 @@ const seedBadges = async () => {
     }
 
     console.log('Done - all badges seeded');
+    await disconnectScript();
     process.exit(0);
   } catch (error) {
     console.error('Error:', error.message);
+    try {
+      await disconnectScript();
+    } catch (_) {
+      /* ignore */
+    }
     process.exit(1);
   }
 };

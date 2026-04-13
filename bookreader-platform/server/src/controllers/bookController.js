@@ -27,6 +27,12 @@ const getBooks = asyncHandler(async (req, res) => {
 
   const filter = { isPublished: true };
 
+  // Exclude private books from public listing
+  filter.$or = [
+    { visibility: { $ne: 'private' } },
+    { visibility: { $exists: false } },
+  ];
+
   if (category) {
     filter.category = category;
   }
@@ -81,6 +87,24 @@ const getBookById = asyncHandler(async (req, res) => {
 
   if (!book || !book.isPublished) {
     throw new ApiError(404, 'Book not found');
+  }
+
+  // Block access to private books for non-enrolled users
+  if (book.visibility === 'private' && book.university) {
+    if (!req.user || req.user.role !== 'user') {
+      if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'superadmin')) {
+        throw new ApiError(403, 'This book is only available to enrolled university students');
+      }
+    } else {
+      const UserUniversity = require('../models/UserUniversity');
+      const enrolled = await UserUniversity.findOne({
+        user: req.user.id,
+        university: book.university,
+      });
+      if (!enrolled) {
+        throw new ApiError(403, 'This book is only available to enrolled university students');
+      }
+    }
   }
 
   // Re-query with populate and without pdfFile
@@ -244,7 +268,10 @@ const moodSearch = asyncHandler(async (req, res) => {
 
   // Build search filter
   const filter = { isPublished: true };
-  const orConditions = [];
+  filter.$or = [
+    { visibility: { $ne: 'private' } },
+    { visibility: { $exists: false } },
+  ];
 
   if (interpretation.keywords && interpretation.keywords.length > 0) {
     filter.$text = { $search: interpretation.keywords.join(' ') };

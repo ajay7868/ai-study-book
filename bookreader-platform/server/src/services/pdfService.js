@@ -47,37 +47,46 @@ const renderPage = async (pdfPath, pageNumber, bookId) => {
 
   const fullPath = path.resolve(pdfPath);
   const data = new Uint8Array(fs.readFileSync(fullPath));
-  const doc = await pdfjsLib.getDocument({
-    data,
-    useSystemFonts: true,
-    standardFontDataUrl: standardFontsDir + '/',
-  }).promise;
 
-  if (pageNumber < 1 || pageNumber > doc.numPages) {
-    throw new Error(`Page ${pageNumber} out of range. Book has ${doc.numPages} pages.`);
+  let doc;
+  try {
+    doc = await pdfjsLib.getDocument({
+      data,
+      useSystemFonts: true,
+      standardFontDataUrl: standardFontsDir + '/',
+    }).promise;
+
+    if (pageNumber < 1 || pageNumber > doc.numPages) {
+      throw new Error(`Page ${pageNumber} out of range. Book has ${doc.numPages} pages.`);
+    }
+
+    const page = await doc.getPage(pageNumber);
+    const scale = 2.0; // High DPI rendering
+    const viewport = page.getViewport({ scale });
+
+    const canvas = createCanvas(viewport.width, viewport.height);
+    const context = canvas.getContext('2d');
+
+    await page.render({
+      canvasContext: context,
+      viewport,
+    }).promise;
+
+    const pngBuffer = canvas.toBuffer('image/png');
+
+    // Cache to disk
+    if (!fs.existsSync(cacheDir)) {
+      fs.mkdirSync(cacheDir, { recursive: true });
+    }
+    fs.writeFileSync(cachePath, pngBuffer);
+
+    return pngBuffer;
+  } finally {
+    // Prevent resource leaks under load.
+    if (doc && typeof doc.destroy === 'function') {
+      try { doc.destroy(); } catch { /* ignore */ }
+    }
   }
-
-  const page = await doc.getPage(pageNumber);
-  const scale = 2.0; // High DPI rendering
-  const viewport = page.getViewport({ scale });
-
-  const canvas = createCanvas(viewport.width, viewport.height);
-  const context = canvas.getContext('2d');
-
-  await page.render({
-    canvasContext: context,
-    viewport,
-  }).promise;
-
-  const pngBuffer = canvas.toBuffer('image/png');
-
-  // Cache to disk
-  if (!fs.existsSync(cacheDir)) {
-    fs.mkdirSync(cacheDir, { recursive: true });
-  }
-  fs.writeFileSync(cachePath, pngBuffer);
-
-  return pngBuffer;
 };
 
 /**

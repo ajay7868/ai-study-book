@@ -19,6 +19,9 @@ const authMiddleware = asyncHandler(async (req, res, next) => {
     if (!admin) {
       throw new ApiError(401, 'Admin not found. Token is invalid.');
     }
+    if (admin.isActive === false) {
+      throw new ApiError(403, 'Admin account has been deactivated.');
+    }
     req.user = { id: admin._id, email: admin.email, name: admin.name, role: decoded.role };
   } else {
     const user = await User.findById(decoded.id);
@@ -45,7 +48,7 @@ const optionalAuth = asyncHandler(async (req, res, next) => {
 
     if (decoded.role === 'admin' || decoded.role === 'superadmin') {
       const admin = await Admin.findById(decoded.id);
-      if (admin) {
+      if (admin && admin.isActive !== false) {
         req.user = { id: admin._id, email: admin.email, name: admin.name, role: decoded.role };
       } else {
         req.user = null;

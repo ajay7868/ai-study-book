@@ -1,11 +1,22 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { FiGrid, FiBook, FiUser, FiBarChart2, FiTag, FiLogOut, FiMenu, FiX } from 'react-icons/fi';
+import { FiGrid, FiBook, FiUser, FiBarChart2, FiTag, FiLogOut, FiMenu, FiX, FiLayers, FiUsers, FiKey } from 'react-icons/fi';
 import Logo from '../components/common/Logo';
 
-const links = [
+const vendorLinks = [
   { to: '/vendor', icon: FiGrid, label: 'Dashboard', end: true },
   { to: '/vendor/books', icon: FiBook, label: 'My Books' },
+  { to: '/vendor/analytics', icon: FiBarChart2, label: 'Analytics' },
+  { to: '/vendor/promotions', icon: FiTag, label: 'Promotions' },
+  { to: '/vendor/profile', icon: FiUser, label: 'Profile' },
+];
+
+const universityLinks = [
+  { to: '/vendor', icon: FiGrid, label: 'Dashboard', end: true },
+  { to: '/vendor/curriculum', icon: FiLayers, label: 'Curriculum' },
+  { to: '/vendor/teachers', icon: FiUsers, label: 'Teachers' },
+  { to: '/vendor/books', icon: FiBook, label: 'Books' },
+  { to: '/vendor/invite-codes', icon: FiKey, label: 'Student Access' },
   { to: '/vendor/analytics', icon: FiBarChart2, label: 'Analytics' },
   { to: '/vendor/promotions', icon: FiTag, label: 'Promotions' },
   { to: '/vendor/profile', icon: FiUser, label: 'Profile' },
@@ -15,6 +26,12 @@ const VendorLayout = () => {
   const [sideOpen, setSideOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+
+  const vendor = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('vendor') || '{}'); } catch { return {}; }
+  }, []);
+  const isUniversity = vendor.businessType === 'institution';
+  const links = isUniversity ? universityLinks : vendorLinks;
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -44,7 +61,7 @@ const VendorLayout = () => {
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <Logo size="small" />
           <div className="flex items-center gap-2">
-            <span className="hidden sm:inline px-2 py-1 bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full">Vendor</span>
+            <span className="hidden sm:inline px-2 py-1 bg-indigo-100 text-indigo-700 text-xs font-semibold rounded-full">{isUniversity ? 'University' : 'Vendor'}</span>
             <button onClick={() => setSideOpen(!sideOpen)} className="lg:hidden p-2 text-gray-600 hover:text-gray-900 rounded-lg">
               {sideOpen ? <FiX className="text-xl" /> : <FiMenu className="text-xl" />}
             </button>

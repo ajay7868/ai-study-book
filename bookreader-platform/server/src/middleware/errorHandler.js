@@ -56,11 +56,13 @@ const errorHandler = (err, req, res, next) => {
     logger.warn(message, { statusCode, path: req.path, method: req.method });
   }
 
+  const isProd = process.env.NODE_ENV === 'production';
+
   res.status(statusCode).json({
     success: false,
-    message,
+    message: isProd && statusCode >= 500 ? 'Internal Server Error' : message,
     errors: errors.length > 0 ? errors : undefined,
-    stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
+    ...(isProd ? {} : { stack: err.stack }),
   });
 };
 

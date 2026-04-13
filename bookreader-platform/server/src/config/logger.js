@@ -1,42 +1,67 @@
 const winston = require('winston');
+const path = require('path');
+const { LOG } = require('../utils/constants');
+
+const isProd = process.env.NODE_ENV === 'production';
+
+const structuredFormat = winston.format.combine(
+  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss.SSS' }),
+  winston.format.errors({ stack: true }),
+  winston.format((info) => {
+    if (info.password) info.password = '[REDACTED]';
+    if (info.token) info.token = '[REDACTED]';
+    if (info.otp) info.otp = '[REDACTED]';
+    return info;
+  })(),
+  winston.format.json()
+);
+
+const devFormat = winston.format.combine(
+  winston.format.timestamp({ format: 'HH:mm:ss' }),
+  winston.format.colorize(),
+  winston.format.printf(({ timestamp, level, message, ...meta }) => {
+    const { service, ...rest } = meta;
+    const metaStr = Object.keys(rest).length > 0 ? ` ${JSON.stringify(rest)}` : '';
+    return `${timestamp} ${level}: ${message}${metaStr}`;
+  })
+);
 
 const logger = winston.createLogger({
-  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
-  format: winston.format.combine(
-    winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-    winston.format.errors({ stack: true }),
-    winston.format.json()
-  ),
-  defaultMeta: { service: 'studywithpathshala' },
+  level: isProd ? 'info' : 'debug',
+  format: structuredFormat,
+  defaultMeta: { service: LOG.SERVICE_NAME },
   transports: [
-    // Console output (always)
     new winston.transports.Console({
-      format: process.env.NODE_ENV === 'production'
-        ? winston.format.json()
-        : winston.format.combine(
-            winston.format.colorize(),
-            winston.format.printf(({ timestamp, level, message, ...meta }) => {
-              const metaStr = Object.keys(meta).length > 1 ? ` ${JSON.stringify(meta)}` : '';
-              return `${timestamp} ${level}: ${message}${metaStr}`;
-            })
-          ),
+      format: isProd ? structuredFormat : devFormat,
     }),
   ],
 });
 
-// Add file transport in production
-if (process.env.NODE_ENV === 'production') {
+if (isProd) {
   logger.add(new winston.transports.File({
-    filename: '/var/log/studywithpathshala/error.log',
+    filename: path.join(LOG.DIR, 'error.log'),
     level: 'error',
-    maxsize: 10 * 1024 * 1024, // 10MB
-    maxFiles: 5,
+    maxsize: LOG.ERROR_MAX_SIZE,
+    maxFiles: LOG.ERROR_MAX_FILES,
+    tailable: true,
   }));
+
   logger.add(new winston.transports.File({
-    filename: '/var/log/studywithpathshala/combined.log',
-    maxsize: 10 * 1024 * 1024,
-    maxFiles: 10,
+    filename: path.join(LOG.DIR, 'combined.log'),
+    maxsize: LOG.COMBINED_MAX_SIZE,
+    maxFiles: LOG.COMBINED_MAX_FILES,
+    tailable: true,
+  }));
+
+  logger.add(new winston.transports.File({
+    filename: path.join(LOG.DIR, 'access.log'),
+    level: 'http',
+    maxsize: LOG.ACCESS_MAX_SIZE,
+    maxFiles: LOG.ACCESS_MAX_FILES,
+    tailable: true,
   }));
 }
+
+winston.addColors({ http: 'magenta' });
 
 module.exports = logger;

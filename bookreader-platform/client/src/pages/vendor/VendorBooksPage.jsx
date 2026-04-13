@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { getVendorBooks, deleteVendorBook } from '../../api/vendorApi';
+import { getUniversityBooks, deleteUniversityBook, setBookVisibility } from '../../api/universityApi';
 import { formatPrice } from '../../utils/formatters';
 import Loader from '../../components/common/Loader';
 import toast from 'react-hot-toast';
-import { FiPlus, FiTrash2 } from 'react-icons/fi';
+import { FiPlus, FiTrash2, FiEyeOff, FiGlobe } from 'react-icons/fi';
 
 const STATUS_COLORS = {
   approved: 'bg-green-100 text-green-700',
@@ -12,13 +13,30 @@ const STATUS_COLORS = {
   rejected: 'bg-red-100 text-red-700',
 };
 
+const VISIBILITY_COLORS = {
+  private: 'bg-yellow-100 text-yellow-700',
+  public_free: 'bg-green-100 text-green-700',
+  public_paid: 'bg-blue-100 text-blue-700',
+};
+
+const VISIBILITY_LABELS = {
+  private: 'Private',
+  public_free: 'Public Free',
+  public_paid: 'Public Paid',
+};
+
 const VendorBooksPage = () => {
   const [books, setBooks] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const vendor = useMemo(() => {
+    try { return JSON.parse(localStorage.getItem('vendor') || '{}'); } catch { return {}; }
+  }, []);
+  const isUniversity = vendor.businessType === 'institution';
+
   const fetch = async () => {
     try {
-      const res = await getVendorBooks();
+      const res = isUniversity ? await getUniversityBooks() : await getVendorBooks();
       setBooks(res.data.data.books);
     } catch { toast.error('Failed to load books'); }
     finally { setLoading(false); }
@@ -29,10 +47,19 @@ const VendorBooksPage = () => {
   const handleDelete = async (id, title) => {
     if (!window.confirm(`Delete "${title}"?`)) return;
     try {
-      await deleteVendorBook(id);
+      isUniversity ? await deleteUniversityBook(id) : await deleteVendorBook(id);
       toast.success('Book deleted');
       fetch();
     } catch { toast.error('Failed to delete'); }
+  };
+
+  const handleToggleVisibility = async (id, currentVisibility) => {
+    const next = currentVisibility === 'private' ? 'public_free' : 'private';
+    try {
+      await setBookVisibility(id, { visibility: next });
+      toast.success(`Visibility changed to ${VISIBILITY_LABELS[next]}`);
+      fetch();
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed'); }
   };
 
   if (loading) return <Loader />;
@@ -59,6 +86,7 @@ const VendorBooksPage = () => {
                 <th className="px-4 py-3">Title</th>
                 <th className="px-4 py-3">Price</th>
                 <th className="px-4 py-3">Pages</th>
+                {isUniversity && <th className="px-4 py-3">Visibility</th>}
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Actions</th>
               </tr>
@@ -69,15 +97,31 @@ const VendorBooksPage = () => {
                   <td className="px-4 py-3 font-medium text-gray-900">{book.title}</td>
                   <td className="px-4 py-3">{book.isFree ? <span className="text-green-600">Free</span> : formatPrice(book.price)}</td>
                   <td className="px-4 py-3 text-gray-600">{book.totalPages}</td>
+                  {isUniversity && (
+                    <td className="px-4 py-3">
+                      <span className={`px-2 py-0.5 text-xs rounded-full ${VISIBILITY_COLORS[book.visibility] || 'bg-gray-100 text-gray-600'}`}>
+                        {VISIBILITY_LABELS[book.visibility] || book.visibility || 'N/A'}
+                      </span>
+                    </td>
+                  )}
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 text-xs rounded-full ${STATUS_COLORS[book.approvalStatus] || ''}`}>
                       {book.approvalStatus}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <button onClick={() => handleDelete(book._id, book.title)} className="p-1.5 text-red-600 hover:bg-red-50 rounded">
-                      <FiTrash2 />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      {isUniversity && (
+                        <button onClick={() => handleToggleVisibility(book._id, book.visibility)}
+                          title={book.visibility === 'private' ? 'Make Public' : 'Make Private'}
+                          className="p-1.5 text-gray-400 hover:text-blue-600 rounded">
+                          {book.visibility === 'private' ? <FiGlobe /> : <FiEyeOff />}
+                        </button>
+                      )}
+                      <button onClick={() => handleDelete(book._id, book.title)} className="p-1.5 text-red-600 hover:bg-red-50 rounded">
+                        <FiTrash2 />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

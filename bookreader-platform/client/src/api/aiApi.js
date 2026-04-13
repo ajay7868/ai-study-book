@@ -23,3 +23,5 @@ export const defineWord = (bookId, word) =>
 
 export const getPageText = (bookId, pageNumber) =>
   api.post('/ai/page-text', { bookId, pageNumber });
+
+export const getAIUsage = () => api.get('/ai/usage');

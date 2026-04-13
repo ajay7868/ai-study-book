@@ -30,7 +30,7 @@ const BLOCK_DURATIONS = {
 };
 
 // Clean up old counters every 5 minutes
-setInterval(() => {
+const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [key, data] of requestCounts) {
     if (now - data.windowStart > WINDOW_MS * 2) {
@@ -38,6 +38,8 @@ setInterval(() => {
     }
   }
 }, 5 * 60 * 1000);
+// Don't keep the Node.js process alive just for this housekeeping timer (helps tests exit cleanly).
+cleanupInterval.unref?.();
 
 /**
  * Check if user/IP is blocked

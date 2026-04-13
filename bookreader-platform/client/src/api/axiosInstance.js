@@ -26,12 +26,33 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      // Don't redirect if on admin login page
-      if (!window.location.pathname.includes('/admin/login') &&
-          !window.location.pathname.includes('/login')) {
-        window.location.href = '/login';
+      const userType = localStorage.getItem('userType');
+      const requestUrl = error.config?.url || '';
+
+      // Only clear auth if the 401 came from the user's own auth context
+      // e.g., don't log out vendor when /api/auth/me fails (that's for users)
+      const isOwnAuthEndpoint =
+        (userType === 'vendor' && (requestUrl.startsWith('/vendor') || requestUrl.startsWith('/university'))) ||
+        (userType === 'teacher' && requestUrl.startsWith('/teacher')) ||
+        (userType === 'admin' && requestUrl.startsWith('/admin')) ||
+        (userType === 'user' || !userType);
+
+      if (isOwnAuthEndpoint) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        localStorage.removeItem('vendor');
+        localStorage.removeItem('teacher');
+        localStorage.removeItem('userType');
+
+        const loginPages = ['/admin/login', '/vendor/login', '/teacher/login', '/login'];
+        const isOnLoginPage = loginPages.some((p) => window.location.pathname.includes(p));
+
+        if (!isOnLoginPage) {
+          if (userType === 'vendor') window.location.href = '/vendor/login';
+          else if (userType === 'teacher') window.location.href = '/teacher/login';
+          else if (userType === 'admin') window.location.href = '/admin/login';
+          else window.location.href = '/login';
+        }
       }
     }
     return Promise.reject(error);

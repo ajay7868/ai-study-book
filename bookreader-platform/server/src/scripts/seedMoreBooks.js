@@ -4,8 +4,7 @@
  * Usage: node src/scripts/seedMoreBooks.js
  */
 
-require('dotenv').config();
-const mongoose = require('mongoose');
+const { connectForScript, disconnectScript } = require('./scriptMongo');
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -287,8 +286,7 @@ async function getPageCount(pdfPath) {
 // ====== MAIN ======
 async function main() {
   try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log('Connected to MongoDB\n');
+    await connectForScript();
 
     // Build category map
     const categories = await Category.find({});
@@ -378,9 +376,15 @@ async function main() {
     console.log(`  Failed: ${failed}`);
     console.log(`  Total books in DB: ${await Book.countDocuments()}`);
     console.log('\nDone!');
+    await disconnectScript();
     process.exit(0);
   } catch (err) {
     console.error('Fatal:', err.message);
+    try {
+      await disconnectScript();
+    } catch (_) {
+      /* ignore */
+    }
     process.exit(1);
   }
 }

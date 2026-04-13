@@ -5,8 +5,7 @@
  * Usage: node src/scripts/fixBookPdfs.js
  */
 
-require('dotenv').config();
-const mongoose = require('mongoose');
+const { connectForScript, disconnectScript } = require('./scriptMongo');
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
@@ -133,8 +132,7 @@ async function getPageCount(pdfPath) {
 }
 
 async function main() {
-  await mongoose.connect(process.env.MONGODB_URI);
-  console.log('Connected to MongoDB\n');
+  await connectForScript();
 
   const fontPath = await getFont();
 
@@ -212,7 +210,16 @@ async function main() {
   console.log(`  Skipped: ${skipped}`);
   console.log(`  Failed: ${failed}`);
   console.log('Done!');
+  await disconnectScript();
   process.exit(0);
 }
 
-main().catch((e) => { console.error('Fatal:', e.message); process.exit(1); });
+main().catch(async (e) => {
+  console.error('Fatal:', e.message);
+  try {
+    await disconnectScript();
+  } catch (_) {
+    /* ignore */
+  }
+  process.exit(1);
+});

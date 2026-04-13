@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -6,7 +7,10 @@ const path = require('path');
 const { globalLimiter } = require('./middleware/rateLimiter');
 const { securityMiddleware } = require('./middleware/security');
 const { checkBlocked, trackRequests } = require('./middleware/abuseProtection');
+const requestLogger = require('./middleware/requestLogger');
+const { generateCsrfToken, csrfProtection } = require('./middleware/csrfProtection');
 const errorHandler = require('./middleware/errorHandler');
+const config = require('./utils/constants');
 
 // Import routes
 const authRoutes = require('./routes/authRoutes');
@@ -43,35 +47,40 @@ const readingListRoutes = require('./routes/readingListRoutes');
 const authorQARoutes = require('./routes/authorQARoutes');
 const audioRoutes = require('./routes/audioRoutes');
 const promotionRoutes = require('./routes/promotionRoutes');
+const universityRoutes = require('./routes/universityRoutes');
+const teacherRoutes = require('./routes/teacherRoutes');
+const studentUniversityRoutes = require('./routes/studentUniversityRoutes');
 
 const app = express();
 
 // Security middleware
+// Generate CSP nonce per request for inline scripts
+app.use((req, res, next) => {
+  res.locals.cspNonce = crypto.randomBytes(16).toString('base64');
+  next();
+});
+
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: [
-        "'self'",
-        "'unsafe-inline'",
-        "https://checkout.razorpay.com",
-        "https://pagead2.googlesyndication.com",
-        "https://adservice.google.com",
-        "https://www.googletagmanager.com",
-      ],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      imgSrc: ["'self'", "data:", "blob:", "https://pagead2.googlesyndication.com", "https://*.googleusercontent.com"],
-      frameSrc: [
-        "https://checkout.razorpay.com",
-        "https://pagead2.googlesyndication.com",
-        "https://googleads.g.doubleclick.net",
-        "https://tpc.googlesyndication.com",
-      ],
-      connectSrc: ["'self'", "https://api.razorpay.com", "https://pagead2.googlesyndication.com"],
-      fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net"],
+      scriptSrc: ["'self'", (req, res) => `'nonce-${res.locals.cspNonce}'`, ...config.CSP.SCRIPT_SOURCES],
+      styleSrc: ["'self'", "'unsafe-inline'", ...config.CSP.STYLE_SOURCES],
+      imgSrc: ["'self'", "data:", "blob:", ...config.CSP.IMG_SOURCES],
+      frameSrc: [...config.CSP.FRAME_SOURCES],
+      connectSrc: ["'self'", ...config.CSP.CONNECT_SOURCES],
+      fontSrc: ["'self'", ...config.CSP.FONT_SOURCES],
       objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+      upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
     },
+  },
+  strictTransportSecurity: {
+    maxAge: config.HSTS_MAX_AGE,
+    includeSubDomains: true,
+    preload: true,
   },
 }));
 app.use(cors({
@@ -88,9 +97,9 @@ if (process.env.NODE_ENV === 'production') {
   app.use(globalLimiter);
 }
 
-// Body parsing
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
+// Body parsing — file uploads handled by multer with separate limits
+app.use(express.json({ limit: config.BODY_SIZE_LIMIT }));
+app.use(express.urlencoded({ extended: true, limit: config.BODY_SIZE_LIMIT }));
 
 // Security: NoSQL injection + XSS sanitization
 app.use(securityMiddleware);
@@ -101,10 +110,19 @@ if (process.env.NODE_ENV === 'production') {
   app.use(trackRequests);
 }
 
+// CSRF protection
+app.get('/api/csrf-token', (req, res) => {
+  res.json({ token: generateCsrfToken() });
+});
+if (process.env.NODE_ENV === 'production') {
+  app.use(csrfProtection);
+}
+
 // Logging
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
+app.use(requestLogger);
 
 // Serve cover images statically (books PDFs are NOT served statically)
 app.use('/uploads/covers', express.static(path.join(__dirname, '..', 'uploads', 'covers')));
@@ -144,32 +162,33 @@ app.use('/api/reading-lists', readingListRoutes);
 app.use('/api/author-qa', authorQARoutes);
 app.use('/api/audio', audioRoutes);
 app.use('/api/promotions', promotionRoutes);
+app.use('/api/university', universityRoutes);
+app.use('/api/teacher', teacherRoutes);
+app.use('/api/university-access', studentUniversityRoutes);
 
-// Health check — verifies DB connection
+// Health check — basic status (safe for public)
 app.get('/api/health', async (req, res) => {
   try {
     const mongoose = require('mongoose');
     const dbState = mongoose.connection.readyState;
-    const dbStatus = dbState === 1 ? 'connected' : dbState === 2 ? 'connecting' : 'disconnected';
 
     if (dbState !== 1) {
-      return res.status(503).json({
-        success: false,
-        message: 'Database not connected',
-        database: dbStatus,
-        uptime: process.uptime(),
-      });
+      return res.status(503).json({ success: false, message: 'Service unavailable' });
     }
 
-    res.json({
-      success: true,
-      message: 'Server is running',
-      database: dbStatus,
-      uptime: Math.round(process.uptime()),
-      memory: Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + 'MB',
-    });
+    // Public response: minimal info
+    const response = { success: true, message: 'OK' };
+
+    // Detailed info only for internal/admin requests (via secret header)
+    if (process.env.HEALTH_SECRET && req.headers['x-health-secret'] === process.env.HEALTH_SECRET) {
+      response.database = 'connected';
+      response.uptime = Math.round(process.uptime());
+      response.memory = Math.round(process.memoryUsage().heapUsed / 1024 / 1024) + 'MB';
+    }
+
+    res.json(response);
   } catch {
-    res.status(500).json({ success: false, message: 'Health check failed' });
+    res.status(500).json({ success: false, message: 'Service unavailable' });
   }
 });
 

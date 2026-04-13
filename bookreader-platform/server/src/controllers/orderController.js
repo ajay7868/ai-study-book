@@ -85,6 +85,22 @@ const verifyPayment = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Payment details are required');
   }
 
+  const existing = await Order.findOne({ razorpayOrderId, user: req.user.id });
+  if (!existing) {
+    throw new ApiError(404, 'Order not found');
+  }
+
+  // Idempotency: if already paid, return as success
+  if (existing.status === 'paid') {
+    return res.status(200).json(
+      new ApiResponse(200, { order: existing }, 'Payment already verified')
+    );
+  }
+
+  if (existing.status !== 'created') {
+    throw new ApiError(400, `Order is not payable (status: ${existing.status})`);
+  }
+
   // Verify signature
   const isValid = verifyRazorpaySignature(
     razorpayOrderId,
@@ -94,8 +110,8 @@ const verifyPayment = asyncHandler(async (req, res) => {
 
   if (!isValid) {
     // Mark order as failed
-    await Order.findOneAndUpdate(
-      { razorpayOrderId },
+    await Order.updateOne(
+      { _id: existing._id, user: req.user.id, status: 'created' },
       { status: 'failed' }
     );
     throw new ApiError(400, 'Payment verification failed');
@@ -103,7 +119,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
 
   // Update order
   const order = await Order.findOneAndUpdate(
-    { razorpayOrderId, user: req.user.id },
+    { _id: existing._id, user: req.user.id, status: 'created' },
     {
       razorpayPaymentId,
       razorpaySignature,
@@ -114,7 +130,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
   );
 
   if (!order) {
-    throw new ApiError(404, 'Order not found');
+    throw new ApiError(409, 'Order could not be updated. Please retry.');
   }
 
   // Add book to user's purchased list

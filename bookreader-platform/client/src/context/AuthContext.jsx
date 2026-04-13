@@ -28,24 +28,31 @@ export const AuthProvider = ({ children }) => {
       }
 
       try {
-        // Check if it's an admin token
         const stored = localStorage.getItem('userType');
         if (stored === 'admin') {
-          // Admin token — we don't have a /me for admin, restore from localStorage
+          // Admin token — restore from localStorage
           const adminData = JSON.parse(localStorage.getItem('admin') || 'null');
           if (adminData) {
             setAdmin(adminData);
           }
+        } else if (stored === 'vendor' || stored === 'teacher') {
+          // Vendor/Teacher tokens are managed by their own portals — skip /auth/me
+          // Their auth state lives in localStorage, not in AuthContext
         } else {
+          // Regular user — fetch profile from /auth/me
           const res = await authApi.getMe();
           setUser(res.data.data.user);
         }
       } catch {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        localStorage.removeItem('admin');
-        localStorage.removeItem('userType');
-        setToken(null);
+        // Only clear user auth — don't touch vendor/teacher tokens
+        const stored = localStorage.getItem('userType');
+        if (stored !== 'vendor' && stored !== 'teacher') {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          localStorage.removeItem('admin');
+          localStorage.removeItem('userType');
+          setToken(null);
+        }
       } finally {
         setLoading(false);
       }

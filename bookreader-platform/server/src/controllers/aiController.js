@@ -3,7 +3,21 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { findBookBySlugOrId } = require('../utils/findBook');
+const { assertCanAccessBookPage } = require('../utils/bookAccess');
 const { askAboutBook, summarizePage, generateQuiz, generateFlashcards, explainSimply, translateToHindi, defineWord } = require('../services/aiService');
+
+// Attach AI quota info to response data
+const withQuota = (req, data) => {
+  if (req.aiQuota) {
+    data.quota = {
+      tier: req.aiQuota.tier.toLowerCase(),
+      used: req.aiQuota.used,
+      limit: req.aiQuota.limit,
+      remaining: req.aiQuota.remaining,
+    };
+  }
+  return data;
+};
 
 // Extract text from a PDF page (using pdfjs)
 const extractPageText = async (pdfPath, pageNumber) => {
@@ -32,7 +46,16 @@ const askQuestion = asyncHandler(async (req, res) => {
   if (!question) throw new ApiError(400, 'Question is required');
 
   const book = await findBookBySlugOrId(bookId);
-  if (!book) throw new ApiError(404, 'Book not found');
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
+
+  if (pageNumber) {
+    await assertCanAccessBookPage({
+      book,
+      user: req.user,
+      pageNumber,
+      errorMessage: 'Purchase or subscription required to use AI on this page',
+    });
+  }
 
   let pageText = '';
   if (pageNumber) {
@@ -45,12 +68,12 @@ const askQuestion = asyncHandler(async (req, res) => {
 
   const answer = await askAboutBook(book.title, book.author, pageText, question);
 
-  res.status(200).json(new ApiResponse(200, {
+  res.status(200).json(new ApiResponse(200, withQuota(req, {
     question,
     answer,
     bookTitle: book.title,
     pageNumber: pageNumber || null,
-  }));
+  })));
 });
 
 // @desc    Summarize a page
@@ -61,7 +84,14 @@ const summarize = asyncHandler(async (req, res) => {
   if (!bookId || !pageNumber) throw new ApiError(400, 'Book ID and page number are required');
 
   const book = await findBookBySlugOrId(bookId);
-  if (!book) throw new ApiError(404, 'Book not found');
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
+
+  await assertCanAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber,
+    errorMessage: 'Purchase or subscription required to summarize this page',
+  });
 
   const pageText = await extractPageText(book.pdfFile, pageNumber);
   if (!pageText.trim()) {
@@ -70,7 +100,7 @@ const summarize = asyncHandler(async (req, res) => {
 
   const summary = await summarizePage(book.title, pageText, pageNumber);
 
-  res.status(200).json(new ApiResponse(200, { summary, pageNumber }));
+  res.status(200).json(new ApiResponse(200, withQuota(req, { summary, pageNumber })));
 });
 
 // @desc    Generate quiz from page(s)
@@ -81,7 +111,14 @@ const quiz = asyncHandler(async (req, res) => {
   if (!bookId || !pageNumber) throw new ApiError(400, 'Book ID and page number are required');
 
   const book = await findBookBySlugOrId(bookId);
-  if (!book) throw new ApiError(404, 'Book not found');
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
+
+  await assertCanAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber,
+    errorMessage: 'Purchase or subscription required to generate a quiz for this page',
+  });
 
   // Extract text from current page and 2 surrounding pages for better context
   let combinedText = '';
@@ -97,7 +134,7 @@ const quiz = asyncHandler(async (req, res) => {
 
   const questions = await generateQuiz(book.title, combinedText, Math.min(count, 10));
 
-  res.status(200).json(new ApiResponse(200, { questions, pageNumber }));
+  res.status(200).json(new ApiResponse(200, withQuota(req, { questions, pageNumber })));
 });
 
 // @desc    Generate flashcards from page(s)
@@ -108,7 +145,14 @@ const flashcards = asyncHandler(async (req, res) => {
   if (!bookId || !pageNumber) throw new ApiError(400, 'Book ID and page number are required');
 
   const book = await findBookBySlugOrId(bookId);
-  if (!book) throw new ApiError(404, 'Book not found');
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
+
+  await assertCanAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber,
+    errorMessage: 'Purchase or subscription required to generate flashcards for this page',
+  });
 
   let combinedText = '';
   for (let p = Math.max(1, pageNumber - 1); p <= Math.min(book.totalPages, pageNumber + 1); p++) {
@@ -123,7 +167,7 @@ const flashcards = asyncHandler(async (req, res) => {
 
   const cards = await generateFlashcards(book.title, combinedText, Math.min(count, 10));
 
-  res.status(200).json(new ApiResponse(200, { flashcards: cards, pageNumber }));
+  res.status(200).json(new ApiResponse(200, withQuota(req, { flashcards: cards, pageNumber })));
 });
 
 // @desc    Explain a concept simply
@@ -138,7 +182,7 @@ const explain = asyncHandler(async (req, res) => {
 
   const explanation = await explainSimply(concept, bookTitle);
 
-  res.status(200).json(new ApiResponse(200, { concept, explanation }));
+  res.status(200).json(new ApiResponse(200, withQuota(req, { concept, explanation })));
 });
 
 // @desc    Translate page to Hindi
@@ -149,7 +193,14 @@ const translate = asyncHandler(async (req, res) => {
   if (!bookId || !pageNumber) throw new ApiError(400, 'Book ID and page number are required');
 
   const book = await findBookBySlugOrId(bookId);
-  if (!book) throw new ApiError(404, 'Book not found');
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
+
+  await assertCanAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber,
+    errorMessage: 'Purchase or subscription required to translate this page',
+  });
 
   const pageText = await extractPageText(book.pdfFile, pageNumber);
   if (!pageText.trim()) {
@@ -158,7 +209,7 @@ const translate = asyncHandler(async (req, res) => {
 
   const translated = await translateToHindi(pageText, book.title);
 
-  res.status(200).json(new ApiResponse(200, { translated, pageNumber, language: 'hi' }));
+  res.status(200).json(new ApiResponse(200, withQuota(req, { translated, pageNumber, language: 'hi' })));
 });
 
 // @desc    Define a word using AI
@@ -174,7 +225,7 @@ const define = asyncHandler(async (req, res) => {
 
   const definition = await defineWord(sanitizedWord, bookTitle);
 
-  res.status(200).json(new ApiResponse(200, definition));
+  res.status(200).json(new ApiResponse(200, withQuota(req, definition)));
 });
 
 // @desc    Extract raw page text (for TTS, no AI processing)
@@ -185,25 +236,9 @@ const getPageText = asyncHandler(async (req, res) => {
   if (!bookId || !pageNumber) throw new ApiError(400, 'Book ID and page number are required');
 
   const book = await findBookBySlugOrId(bookId);
-  if (!book) throw new ApiError(404, 'Book not found');
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
 
-  // Enforce purchase/access check (same as reader)
-  if (!book.isFree && pageNumber > book.previewPages) {
-    if (req.user.role === 'user') {
-      const User = require('../models/User');
-      const UserSubscription = require('../models/UserSubscription');
-      const user = await User.findById(req.user.id);
-      const hasPurchased = user.purchasedBooks.some(
-        (pid) => pid.toString() === book._id.toString()
-      );
-      if (!hasPurchased) {
-        const sub = await UserSubscription.findOne({
-          user: req.user.id, status: 'active', endDate: { $gt: new Date() },
-        });
-        if (!sub) throw new ApiError(403, 'Purchase or subscription required to access this page');
-      }
-    }
-  }
+  await assertCanAccessBookPage({ book, user: req.user, pageNumber });
 
   const pageText = await extractPageText(book.pdfFile, pageNumber);
 

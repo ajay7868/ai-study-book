@@ -1,35 +1,35 @@
 const express = require('express');
 const router = express.Router();
-const rateLimit = require('express-rate-limit');
 const { askQuestion, summarize, quiz, flashcards, explain, translate, define, getPageText } = require('../controllers/aiController');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { validateAiAsk } = require('../middleware/validate');
+const { aiLimiter } = require('../middleware/rateLimiter');
+const { aiQuota, getUsageStats } = require('../middleware/aiQuota');
+const ApiResponse = require('../utils/ApiResponse');
+const asyncHandler = require('../utils/asyncHandler');
 
-// AI-specific rate limit: 20 requests per user per 10 minutes
-// Prevents one user from draining the entire Gemini free quota
-const aiLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 20,
-  keyGenerator: (req) => req.user?.id?.toString() || 'anonymous',
-  validate: false,
-  message: {
-    success: false,
-    message: 'AI rate limit reached. Please wait 10 minutes before making more AI requests.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
+// All AI routes require authentication
 router.use(authMiddleware);
+
+// Rate limiter (hard ceiling regardless of tier — prevents API abuse)
 router.use(aiLimiter);
 
-router.post('/ask', validateAiAsk, askQuestion);
-router.post('/summarize', summarize);
-router.post('/quiz', quiz);
-router.post('/flashcards', flashcards);
-router.post('/explain', explain);
-router.post('/translate', translate);
-router.post('/define', define);
+// Usage/quota check endpoint (no AI cost — just returns stats)
+router.get('/usage', asyncHandler(async (req, res) => {
+  const stats = await getUsageStats(req.user.id);
+  res.status(200).json(new ApiResponse(200, stats));
+}));
+
+// AI endpoints with per-feature quota enforcement
+router.post('/ask', validateAiAsk, aiQuota('ask'), askQuestion);
+router.post('/summarize', aiQuota('summarize'), summarize);
+router.post('/quiz', aiQuota('quiz'), quiz);
+router.post('/flashcards', aiQuota('flashcards'), flashcards);
+router.post('/explain', aiQuota('explain'), explain);
+router.post('/translate', aiQuota('translate'), translate);
+router.post('/define', aiQuota('define'), define);
+
+// Page text extraction (no AI call — no quota needed)
 router.post('/page-text', getPageText);
 
 module.exports = router;
