@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:staging": "vite build --mode staging",
-    "build:production": "vite build --mode production",
+    "build": "vite build --configLoader native",
+    "build:staging": "vite build --configLoader native --mode staging",
+    "build:production": "vite build --configLoader native --mode production",
     "lint": "eslint .",
     "preview": "vite preview"
   },
