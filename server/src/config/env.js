@@ -26,6 +26,21 @@ const optional = [
   { key: 'GEMINI_MODEL', feature: 'AI model selection' },
 ];
 
+/** Values that must never ship in production (copied from .env.example by mistake). */
+const FORBIDDEN_JWT_SECRETS = new Set([
+  'dev_jwt_secret_change_me',
+  'dev_local_jwt_secret_do_not_use_in_production_1234567890',
+]);
+
+const jwtSecretProdIssue = (secret) => {
+  if (!secret || !String(secret).trim()) return 'JWT_SECRET is empty';
+  const s = String(secret).trim();
+  if (FORBIDDEN_JWT_SECRETS.has(s)) return 'JWT_SECRET matches a dev template from .env.example';
+  if (/^CHANGE_ME/i.test(s)) return 'JWT_SECRET is still a CHANGE_ME placeholder';
+  if (s.length < 32) return 'JWT_SECRET is too short (use at least 32 characters, e.g. openssl rand -hex 64)';
+  return null;
+};
+
 const validateEnv = () => {
   const isProd = process.env.NODE_ENV === 'production';
 
@@ -53,8 +68,8 @@ const validateEnv = () => {
   if (missingCritical.length > 0) {
     const list = missingCritical.map((c) => `${c.key} (${c.feature})`).join(', ');
     if (isProd) {
-      console.error(`[ENV] WARNING — Missing critical variables in production: ${list}`);
-      // Don't exit — let the server start, but features will be degraded
+      console.warn(`[ENV] Missing optional integrations (server will start; features degraded): ${list}`);
+      // Don't exit — Twilio/Razorpay/SMTP can be added later
     } else {
       console.warn(`[ENV] Optional services not configured (dev mode): ${list}`);
     }
@@ -69,8 +84,10 @@ const validateEnv = () => {
   }
 
   // ── Sanity checks ─────────────────────────────────────────
-  if (isProd && process.env.JWT_SECRET === 'dev_jwt_secret_change_me') {
-    console.error('[ENV] FATAL — JWT_SECRET is using the dev default in production!');
+  const jwtIssue = isProd ? jwtSecretProdIssue(process.env.JWT_SECRET) : null;
+  if (jwtIssue) {
+    console.error(`[ENV] FATAL — ${jwtIssue}.`);
+    console.error('  On the server: run `openssl rand -hex 64`, put the output in server/.env as JWT_SECRET=..., then `pm2 restart studywithpathshala-api`.');
     process.exit(1);
   }
 

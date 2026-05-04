@@ -1,3 +1,5 @@
+const path = require('path');
+
 module.exports = {
   apps: [{
     name: 'studywithpathshala-api',
@@ -19,8 +21,9 @@ module.exports = {
     },
     max_memory_restart: '500M',
     log_date_format: 'YYYY-MM-DD HH:mm:ss',
-    error_file: '/var/log/pm2/studywithpathshala-error.log',
-    out_file: '/var/log/pm2/studywithpathshala-out.log',
+    // App-local paths so non-root PM2 does not need /var/log/pm2
+    error_file: path.join(__dirname, 'logs', 'pm2-error.log'),
+    out_file: path.join(__dirname, 'logs', 'pm2-out.log'),
     merge_logs: true,
     autorestart: true,
     watch: false,

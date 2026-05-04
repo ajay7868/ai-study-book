@@ -96,7 +96,7 @@ module.exports = {
   // ── Logging ───────────────────────────────────────────────
   LOG: {
     SERVICE_NAME: env('LOG_SERVICE_NAME', 'studywithpathshala'),
-    DIR: env('LOG_DIR', '/var/log/studywithpathshala'),
+    DIR: env('LOG_DIR', './logs'),
     ERROR_MAX_SIZE: envInt('LOG_ERROR_MAX_SIZE', 10 * 1024 * 1024),
     ERROR_MAX_FILES: envInt('LOG_ERROR_MAX_FILES', 5),
     COMBINED_MAX_SIZE: envInt('LOG_COMBINED_MAX_SIZE', 10 * 1024 * 1024),
