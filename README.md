@@ -11,6 +11,15 @@ npm run dev
 
 - **Client:** `client/` — Vite dev server (often port 5173)
 - **Server:** `server/` — copy `server/.env.example` to `server/.env`
+- **Client env:** copy `client/.env.example` to `client/.env` (set `VITE_API_URL` to your API, e.g. `http://localhost:5001/api`)
+
+## Production deployment
+
+- **Step-by-step runbook:** [docs/PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md) (single EC2, Nginx, PM2, GoDaddy DNS, Atlas, CI/CD).
+- **Longer walkthrough:** [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
+- **CI:** GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — tests + client lint/build on PRs / `main`.
+- **Deploy:** [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — SSH deploy to EC2, build `client/dist`, restart API with PM2.
+- **Post-deploy script:** `scripts/smoke-check.sh` (set `API_BASE` and optional `FRONTEND_URL`).
 
 ## GitHub
 

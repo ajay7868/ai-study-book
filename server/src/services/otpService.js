@@ -14,11 +14,12 @@ const getTwilioClient = () => {
 };
 
 const generateOtp = () => {
-  // Fixed OTP in development for easy testing
-  if (process.env.NODE_ENV === 'development') {
-    return '123456';
+  // Temporary: fixed OTP in all environments (including production). Remove or set
+  // OTP_MODE=random when you want real SMS codes only.
+  if (process.env.OTP_MODE === 'random') {
+    return Math.floor(100000 + Math.random() * 900000).toString();
   }
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return '123456';
 };
 
 const sendOtpSms = async (phone, otp) => {

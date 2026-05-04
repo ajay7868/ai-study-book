@@ -26,7 +26,6 @@ const useTts = () => {
   const getGroupedVoices = useCallback(() => {
     const groups = {};
     for (const voice of voices) {
-      const lang = voice.lang.split('-')[0];
       const langName = voice.lang;
       if (!groups[langName]) groups[langName] = [];
       groups[langName].push(voice);

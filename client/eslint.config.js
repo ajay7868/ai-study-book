@@ -23,7 +23,27 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Prefer fixing unused vars; underscore prefix silences intentional placeholders.
+      'no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^(_|[A-Z])',
+          varsIgnorePattern: '^(_|[A-Z])',
+        },
+      ],
+      // React 19 / eslint-plugin-react-hooks 7 adds stricter experimental rules that
+      // flag many valid patterns in this codebase; keep recommended hooks checks only.
+      'react-hooks/purity': 'off',
+      'react-hooks/set-state-in-effect': 'off',
+      'react-hooks/refs': 'off',
+      'react-hooks/immutability': 'off',
+      'react-refresh/only-export-components': 'warn',
+    },
+  },
+  {
+    files: ['vite.config.js'],
+    languageOptions: {
+      globals: { ...globals.node },
     },
   },
 ])

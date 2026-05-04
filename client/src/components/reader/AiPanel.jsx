@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { askQuestion, summarizePage, generateQuiz, generateFlashcards, translatePage, getAIUsage } from '../../api/aiApi';
 import { getPageDoubts, askDoubt, upvoteDoubt } from '../../api/doubtApi';
 import useFocusTrap from '../../hooks/useFocusTrap';
-import toast from 'react-hot-toast';
 import {
   FiX, FiSend, FiFileText, FiHelpCircle, FiList, FiRotateCw,
   FiGlobe, FiVolume2, FiVolumeX, FiMessageCircle, FiThumbsUp,
@@ -203,7 +202,7 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
     setShowDoubts(!showDoubts);
     if (!showDoubts) fetchDoubts();
   };
-  const handleAskDoubt = async () => {
+  const _handleAskDoubt = async () => {
     if (!input.trim() || loading) return;
     const question = input.trim();
     setInput('');

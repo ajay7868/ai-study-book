@@ -1,0 +1,68 @@
+# Deploy the single-repo fullstack app to one EC2 instance.
+#
+# Required GitHub Actions secrets:
+#   EC2_HOST, EC2_USER, EC2_SSH_KEY, EC2_APP_DIR
+#   VITE_API_URL, VITE_RAZORPAY_KEY_ID              (VITE_ADSENSE_CLIENT optional)
+#   PROD_HEALTH_URL                                 (e.g. https://studywithpathshala.com/api/health)
+name: Deploy
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SSH deploy
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -euo pipefail
+            APP_DIR="${{ secrets.EC2_APP_DIR }}"
+            cd "$APP_DIR"
+            git fetch origin
+            git checkout main 2>/dev/null || git checkout master
+            git pull origin main 2>/dev/null || git pull origin master
+
+            cd client
+            npm ci
+            {
+              echo "VITE_API_URL=${{ secrets.VITE_API_URL }}"
+              echo "VITE_RAZORPAY_KEY_ID=${{ secrets.VITE_RAZORPAY_KEY_ID }}"
+              echo "VITE_ADSENSE_CLIENT=${{ secrets.VITE_ADSENSE_CLIENT }}"
+            } > .env
+            npm run build
+
+            cd ../server
+            npm ci --omit=dev
+            pm2 restart studywithpathshala-api || pm2 start ecosystem.config.js
+            pm2 save
+
+  health-check:
+    name: Post-deploy smoke
+    runs-on: ubuntu-latest
+    needs: [deploy]
+    steps:
+      - name: API health
+        run: |
+          sleep 15
+          STATUS=$(curl -sS -o /tmp/health.json -w '%{http_code}' "${{ secrets.PROD_HEALTH_URL }}")
+          if [ "$STATUS" != "200" ]; then
+            echo "Health check failed: HTTP $STATUS"
+            cat /tmp/health.json || true
+            exit 1
+          fi
+          grep -q '"success":true' /tmp/health.json || { echo "Unexpected health body"; cat /tmp/health.json; exit 1; }
+          echo "API OK"

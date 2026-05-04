@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getStreams, createStream, updateStream, deleteStream, getSemesters, createSemester, updateSemester, deleteSemester, getCourses, createCourse, updateCourse, deleteCourse } from '../../api/universityApi';
+import { getStreams, createStream, updateStream, deleteStream, getSemesters, createSemester, deleteSemester, getCourses, createCourse, deleteCourse } from '../../api/universityApi';
 import Loader from '../../components/common/Loader';
 import toast from 'react-hot-toast';
 import { FiPlus, FiEdit2, FiTrash2, FiChevronDown, FiChevronRight } from 'react-icons/fi';

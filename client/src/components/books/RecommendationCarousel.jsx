@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getRecommendations } from '../../api/recommendationApi';
-import { FiStar, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { FiStar } from 'react-icons/fi';
 
 const RecommendationCarousel = () => {
   const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [scrollPos, setScrollPos] = useState(0);
 
   useEffect(() => {
     getRecommendations()

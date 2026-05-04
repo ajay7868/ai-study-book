@@ -26,7 +26,8 @@ const PurchaseButton = ({ book, couponCode = '', priceOverride, onPurchaseSucces
         return;
       }
 
-      const res = await createOrder(book._id, couponCode.trim());
+      const normalizedCouponCode = (couponCode ?? '').trim();
+      const res = await createOrder(book._id, normalizedCouponCode);
       const { razorpayOrderId, amount, currency, keyId } = res.data.data;
 
       openRazorpayCheckout({

@@ -4,10 +4,10 @@ import { useReaderPreferences } from '../../context/ReaderPreferencesContext';
 import useTts from '../../hooks/useTts';
 import { FiPlay, FiPause, FiSquare, FiChevronDown, FiVolume2 } from 'react-icons/fi';
 
-const TtsControls = ({ bookId, currentPage, isOpen, onClose }) => {
+const TtsControls = ({ bookId, currentPage, isOpen, onClose: _onClose }) => {
   const { prefs, updatePref } = useReaderPreferences();
   const { voices, speaking, paused, currentSentenceIndex, sentences, speak, pause, resume, stop } = useTts();
-  const [pageText, setPageText] = useState('');
+  const [_pageText, setPageText] = useState('');
   const [loading, setLoading] = useState(false);
   const [showVoiceMenu, setShowVoiceMenu] = useState(false);
 

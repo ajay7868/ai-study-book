@@ -36,7 +36,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   const [ttsOpen, setTtsOpen] = useState(false);
   const [textFollowOpen, setTextFollowOpen] = useState(false);
-  const { prefs, getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
+  const { getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
   const tts = useTts();
   const pageCache = useRef(new Map());
   const progressTimer = useRef(null);

@@ -1,1 +1,31 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Environment and secrets (never commit real values)
+.env
+.env.*
+!.env.example
+
+# Build output
+client/dist/
+dist/
+
+# Logs and uploads (local dev)
+*.log
+server/logs/
+server/uploads/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Test / coverage
+coverage/
+.nyc_output/
+
+# Misc
+*.pem
+*.local

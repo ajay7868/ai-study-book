@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { FiGrid, FiBook, FiUser, FiBarChart2, FiTag, FiLogOut, FiMenu, FiX, FiLayers, FiUsers, FiKey } from 'react-icons/fi';
 import Logo from '../components/common/Logo';
 
@@ -25,7 +25,6 @@ const universityLinks = [
 const VendorLayout = () => {
   const [sideOpen, setSideOpen] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation();
 
   const vendor = useMemo(() => {
     try { return JSON.parse(localStorage.getItem('vendor') || '{}'); } catch { return {}; }

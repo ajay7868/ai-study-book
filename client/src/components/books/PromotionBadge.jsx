@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../../api/axiosInstance';
 import { FiTag } from 'react-icons/fi';
 
-const PromotionBadge = ({ bookId, originalPrice }) => {
+const PromotionBadge = ({ bookId, originalPrice: _originalPrice }) => {
   const [promotion, setPromotion] = useState(null);
 
   useEffect(() => {

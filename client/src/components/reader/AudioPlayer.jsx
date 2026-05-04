@@ -10,7 +10,6 @@ const AudioPlayer = ({ bookId, isOpen, onClose }) => {
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
 
-  const token = localStorage.getItem('token');
   const audioUrl = `${API_URL.replace('/api', '')}/api/audio/${bookId}/stream`;
 
   useEffect(() => {

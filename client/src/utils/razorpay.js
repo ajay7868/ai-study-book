@@ -1,14 +1,62 @@
-export const loadRazorpayScript = () =>
-  new Promise((resolve) => {
+let razorpayLoadPromise = null;
+
+export const loadRazorpayScript = () => {
+  if (typeof window === 'undefined') {
+    return Promise.resolve(false);
+  }
+
+  if (window.Razorpay) {
+    return Promise.resolve(true);
+  }
+
+  if (razorpayLoadPromise) {
+    return razorpayLoadPromise;
+  }
+
+  razorpayLoadPromise = new Promise((resolve) => {
+    let settled = false;
+    let timeoutId;
+
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      if (timeoutId) window.clearTimeout(timeoutId);
+      razorpayLoadPromise = null;
+      resolve(ok);
+    };
+
     if (window.Razorpay) {
-      resolve(true);
+      finish(true);
       return;
     }
 
+    timeoutId = window.setTimeout(() => finish(!!window.Razorpay), 15000);
+
     const existingScript = document.querySelector('script[data-razorpay-checkout="true"]');
     if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(true), { once: true });
-      existingScript.addEventListener('error', () => resolve(false), { once: true });
+      if (existingScript.dataset.razorpayLoaded === 'true') {
+        finish(!!window.Razorpay);
+        return;
+      }
+
+      const onLoad = () => {
+        existingScript.dataset.razorpayLoaded = 'true';
+        finish(!!window.Razorpay);
+      };
+      const onError = () => {
+        existingScript.remove();
+        finish(false);
+      };
+
+      existingScript.addEventListener('load', onLoad, { once: true });
+      existingScript.addEventListener('error', onError, { once: true });
+
+      queueMicrotask(() => {
+        if (window.Razorpay) {
+          existingScript.dataset.razorpayLoaded = 'true';
+          finish(true);
+        }
+      });
       return;
     }
 
@@ -16,10 +64,19 @@ export const loadRazorpayScript = () =>
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
     script.dataset.razorpayCheckout = 'true';
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    script.onload = () => {
+      script.dataset.razorpayLoaded = 'true';
+      finish(!!window.Razorpay);
+    };
+    script.onerror = () => {
+      script.remove();
+      finish(false);
+    };
     document.body.appendChild(script);
   });
+
+  return razorpayLoadPromise;
+};
 
 export const openRazorpayCheckout = ({
   key,
