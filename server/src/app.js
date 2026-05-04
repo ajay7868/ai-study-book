@@ -53,6 +53,11 @@ const studentUniversityRoutes = require('./routes/studentUniversityRoutes');
 
 const app = express();
 
+// Nginx sets X-Forwarded-*; required for express-rate-limit and accurate req.ip in production
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
 // Security middleware
 // Generate CSP nonce per request for inline scripts
 app.use((req, res, next) => {
