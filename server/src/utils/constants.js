@@ -102,8 +102,8 @@ module.exports = {
   // Higher = sharper text (larger PNGs / more RAM). Typical 2–3. Capped to avoid OOM on huge pages.
   PDF_RENDER_SCALE: (() => {
     const raw = parseFloat(process.env.PDF_RENDER_SCALE);
-    if (!Number.isFinite(raw) || raw <= 0) return 2.75;
-    return Math.min(Math.max(raw, 1), 4);
+    if (!Number.isFinite(raw) || raw <= 0) return 3.25;
+    return Math.min(Math.max(raw, 1), 5);
   })(),
 
   // ── Logging ───────────────────────────────────────────────

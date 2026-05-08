@@ -4,12 +4,14 @@ import { useAuth } from './AuthContext';
 
 const ReaderPreferencesContext = createContext(null);
 
+// Applied as CSS `filter` on the page image. `invert` simulates dark paper but softens edges;
+// contrast/brightness tweaks keep body text more legible on raster PDFs.
 const THEME_FILTERS = {
   light: 'none',
-  dark: 'invert(1) hue-rotate(180deg)',
-  sepia: 'sepia(0.4) brightness(0.95)',
-  cream: 'sepia(0.2) brightness(1.05)',
-  forest: 'invert(1) hue-rotate(90deg) brightness(0.9)',
+  dark: 'invert(1) hue-rotate(180deg) contrast(1.1) brightness(1.04)',
+  sepia: 'sepia(0.35) brightness(0.98) contrast(1.06)',
+  cream: 'sepia(0.18) brightness(1.06) contrast(1.03)',
+  forest: 'invert(1) hue-rotate(90deg) brightness(1.02) contrast(1.08)',
 };
 
 const THEME_BACKGROUNDS = {
@@ -30,8 +32,8 @@ const FONT_SIZE_ZOOM = {
 const LOCAL_STORAGE_KEY = 'readerPreferences';
 
 const DEFAULT_PREFS = {
-  readerTheme: 'dark',
-  fontSize: 'medium',
+  readerTheme: 'light',
+  fontSize: 'large',
   fontFamily: 'default',
   brightness: 100,
   ttsVoice: '',

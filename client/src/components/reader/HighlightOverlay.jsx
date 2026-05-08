@@ -18,7 +18,8 @@ const COLOR_BORDERS = {
   orange: 'rgba(251, 146, 60, 0.7)',
 };
 
-const HighlightOverlay = ({ bookId, currentPage, canvasRef, isActive, selectedColor = 'yellow', onHighlightsChange }) => {
+/** `pageSurfaceRef` — `<img>` or `<canvas>` showing the page (used for overlay size / hit testing). */
+const HighlightOverlay = ({ bookId, currentPage, pageSurfaceRef, isActive, selectedColor = 'yellow', onHighlightsChange }) => {
   const overlayRef = useRef(null);
   const [highlights, setHighlights] = useState([]);
   const [drawing, setDrawing] = useState(false);
@@ -136,13 +137,12 @@ const HighlightOverlay = ({ bookId, currentPage, canvasRef, isActive, selectedCo
     }
   };
 
-  // Calculate overlay dimensions to match canvas
   const getOverlayStyle = () => {
-    const canvas = canvasRef?.current;
-    if (!canvas) return {};
+    const el = pageSurfaceRef?.current;
+    if (!el) return {};
     return {
-      width: canvas.offsetWidth,
-      height: canvas.offsetHeight,
+      width: el.offsetWidth,
+      height: el.offsetHeight,
     };
   };
 

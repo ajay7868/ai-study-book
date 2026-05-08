@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { getPageImage } from '../../api/readerApi';
 import { saveProgress } from '../../api/progressApi';
 import { startSession, endSession, sendHeartbeat } from '../../api/analyticsApi';
@@ -22,7 +22,9 @@ import offlineManager from '../../utils/offlineManager';
 import { FiBookmark, FiEdit3, FiCpu, FiSettings, FiBook, FiVolume2 } from 'react-icons/fi';
 
 const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) => {
-  const canvasRef = useRef(null);
+  /** Page bitmap: `<img>` so the compositor scales one PNG (avoids canvas copy + extra blur). */
+  const pageImgRef = useRef(null);
+  const pageBlobUrlRef = useRef(null);
   const containerRef = useRef(null);
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [zoom, setZoom] = useState(1);
@@ -48,6 +50,22 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const { totalPages, accessiblePages, hasFullAccess, textDirection } = readerInfo;
   const isRtl = textDirection === 'rtl';
   const { getEstimate, recordPageView } = useReadingSpeed(bookId, isAuthenticated);
+
+  const readerZoomStyle = useMemo(() => {
+    const z = zoom * fontSizeZoom;
+    if (Math.abs(z - 1) < 0.001) return {};
+    if (typeof CSS !== 'undefined' && CSS.supports?.('zoom', String(z))) {
+      return { zoom: z, transformOrigin: 'top center' };
+    }
+    return { transform: `scale(${z})`, transformOrigin: 'top center' };
+  }, [zoom, fontSizeZoom]);
+
+  useEffect(() => () => {
+    if (pageBlobUrlRef.current) {
+      URL.revokeObjectURL(pageBlobUrlRef.current);
+      pageBlobUrlRef.current = null;
+    }
+  }, []);
 
   // Attach security listeners on mount
   useEffect(() => {
@@ -132,31 +150,29 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
           pageCache.current.set(pageNum, blob);
         }
 
+        const el = pageImgRef.current;
+        if (!el) throw new Error('Reader page surface not ready');
+
+        if (pageBlobUrlRef.current) {
+          URL.revokeObjectURL(pageBlobUrlRef.current);
+          pageBlobUrlRef.current = null;
+        }
         const url = URL.createObjectURL(blob);
+        pageBlobUrlRef.current = url;
+        el.src = url;
         try {
-          // Wait for decode + paint before clearing loading (otherwise canvas stays blank)
-          await new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => {
-              const canvas = canvasRef.current;
-              if (!canvas) {
-                reject(new Error('Reader canvas not ready'));
-                return;
-              }
-              canvas.width = img.width;
-              canvas.height = img.height;
-              const ctx = canvas.getContext('2d');
-              ctx.imageSmoothingEnabled = true;
-              if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
-              ctx.clearRect(0, 0, canvas.width, canvas.height);
-              ctx.drawImage(img, 0, 0);
-              resolve();
-            };
-            img.onerror = () => reject(new Error('Failed to decode page image'));
-            img.src = url;
-          });
-        } finally {
+          if (typeof el.decode === 'function') {
+            await el.decode();
+          } else {
+            await new Promise((resolve, reject) => {
+              el.onload = () => resolve();
+              el.onerror = () => reject(new Error('Failed to decode page image'));
+            });
+          }
+        } catch (e) {
           URL.revokeObjectURL(url);
+          pageBlobUrlRef.current = null;
+          throw e;
         }
 
         setCurrentPage(pageNum);
@@ -292,7 +308,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        {loading && !canvasRef.current?.width && <Loader />}
+        {loading && !pageImgRef.current?.naturalWidth && <Loader />}
 
         {error && (
           <div className="text-red-400 text-center py-12">
@@ -308,31 +324,29 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
 
         <div
           className="relative w-full max-w-3xl mx-auto px-1 sm:px-2"
-          style={{
-            transform: `scale(${zoom * fontSizeZoom})`,
-            transformOrigin: 'top center',
-          }}
+          style={readerZoomStyle}
         >
-          <canvas
-            ref={canvasRef}
-            className="w-full h-auto shadow-lg sm:shadow-2xl block mx-auto rounded-sm"
+          <img
+            ref={pageImgRef}
+            alt=""
+            draggable={false}
+            className="max-w-full w-auto h-auto shadow-lg sm:shadow-2xl block mx-auto rounded-sm select-none"
             style={{
-              display: loading && !canvasRef.current?.width ? 'none' : 'block',
+              display: loading && !pageImgRef.current?.naturalWidth ? 'none' : 'block',
               filter: getCanvasFilter(),
               maxHeight: 'calc(100vh - 60px)',
-              objectFit: 'contain',
+              imageRendering: 'high-quality',
             }}
             aria-label={`Page ${currentPage} of ${hasFullAccess ? totalPages : accessiblePages}`}
-            role="img"
+            role="presentation"
             onContextMenu={(e) => e.preventDefault()}
             onDragStart={(e) => e.preventDefault()}
           />
-          {/* Highlight overlay on top of canvas */}
           {isAuthenticated && (
             <HighlightOverlay
               bookId={bookId}
               currentPage={currentPage}
-              canvasRef={canvasRef}
+              pageSurfaceRef={pageImgRef}
               isActive={highlightMode}
               selectedColor={highlightColor}
               onHighlightsChange={() => {}}

@@ -76,6 +76,8 @@ const renderPage = async (pdfPath, pageNumber, bookId) => {
 
     const canvas = createCanvas(viewport.width, viewport.height);
     const context = canvas.getContext('2d');
+    if ('quality' in context) context.quality = 'best';
+    if ('patternQuality' in context) context.patternQuality = 'best';
 
     await page.render({
       canvasContext: context,
