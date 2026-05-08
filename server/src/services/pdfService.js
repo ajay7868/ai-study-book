@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { createCanvas, DOMMatrix: CanvasDOMMatrix } = require('canvas');
 
 // Polyfill browser globals that pdfjs-dist expects in Node.js
@@ -18,11 +19,22 @@ if (typeof globalThis.ImageData === 'undefined') {
 // Use pdfjs-dist v3 legacy build (CommonJS, Node.js compatible)
 const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
 
-// Configure standard fonts path so pdfjs can render Helvetica, Times, Courier, etc.
+// Standard 14 fonts (Helvetica, etc.): required for text on many PDFs. On Node, pdf.js
+// defaults disableFontFace=true which skips glyphs and yields blank pages — see mozilla/pdf.js#10623.
 const standardFontsDir = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts');
-if (fs.existsSync(standardFontsDir)) {
-  pdfjsLib.GlobalWorkerOptions.standardFontDataUrl = standardFontsDir + '/';
+const standardFontDataUrl = fs.existsSync(standardFontsDir)
+  ? `${pathToFileURL(standardFontsDir).href}/`
+  : null;
+if (standardFontDataUrl) {
+  pdfjsLib.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
 }
+
+const getDocumentParams = (data) => ({
+  data,
+  disableFontFace: false,
+  useSystemFonts: true,
+  ...(standardFontDataUrl ? { standardFontDataUrl } : {}),
+});
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
 const RENDER_DIR = path.join(UPLOAD_DIR, 'renders');
@@ -50,11 +62,7 @@ const renderPage = async (pdfPath, pageNumber, bookId) => {
 
   let doc;
   try {
-    doc = await pdfjsLib.getDocument({
-      data,
-      useSystemFonts: true,
-      standardFontDataUrl: standardFontsDir + '/',
-    }).promise;
+    doc = await pdfjsLib.getDocument(getDocumentParams(data)).promise;
 
     if (pageNumber < 1 || pageNumber > doc.numPages) {
       throw new Error(`Page ${pageNumber} out of range. Book has ${doc.numPages} pages.`);
@@ -95,7 +103,7 @@ const renderPage = async (pdfPath, pageNumber, bookId) => {
 const getPageCount = async (pdfPath) => {
   const fullPath = path.resolve(pdfPath);
   const data = new Uint8Array(fs.readFileSync(fullPath));
-  const doc = await pdfjsLib.getDocument({ data }).promise;
+  const doc = await pdfjsLib.getDocument(getDocumentParams(data)).promise;
   const count = doc.numPages;
   doc.destroy();
   return count;

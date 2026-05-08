@@ -68,8 +68,9 @@ const verifyCsrfToken = (token) => {
 
 /**
  * Middleware: enforce CSRF token on state-changing requests.
- * Skip if request has Authorization Bearer header (API clients).
- * Only enforce in production to avoid breaking dev workflows.
+ * Skip if request has Authorization Bearer header (SPA + API clients).
+ * Skip for `/api/auth/*` — those POSTs run before any JWT exists; the client does not
+ * send X-CSRF-Token today, so enforcing here breaks login / OTP / register in production.
  */
 const csrfProtection = (req, res, next) => {
   // Only enforce on state-changing methods
@@ -80,7 +81,10 @@ const csrfProtection = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) return next();
 
-  // For cookie-based or no-auth POST requests, require CSRF token
+  const path = (req.originalUrl || req.url || '').split('?')[0];
+  if (path.startsWith('/api/auth')) return next();
+
+  // For other cookie-based or no-auth POST requests, require CSRF token
   const csrfToken = req.headers['x-csrf-token'];
   if (!verifyCsrfToken(csrfToken)) {
     logger.warn('CSRF token validation failed', {

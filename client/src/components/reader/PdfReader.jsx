@@ -102,6 +102,10 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   // Load and render page
   const loadPage = useCallback(
     async (pageNum) => {
+      if (!totalPages || totalPages < 1) {
+        setError('This book has no pages. The PDF may be invalid or processing failed—try re-uploading.');
+        return;
+      }
       if (pageNum < 1 || pageNum > totalPages) return;
 
       if (!hasFullAccess && pageNum > accessiblePages) {
@@ -129,22 +133,29 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         }
 
         const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.onload = () => {
-          const canvas = canvasRef.current;
-          if (!canvas) return;
-          canvas.width = img.width;
-          canvas.height = img.height;
-          const ctx = canvas.getContext('2d');
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0);
+        try {
+          // Wait for decode + paint before clearing loading (otherwise canvas stays blank)
+          await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = canvasRef.current;
+              if (!canvas) {
+                reject(new Error('Reader canvas not ready'));
+                return;
+              }
+              canvas.width = img.width;
+              canvas.height = img.height;
+              const ctx = canvas.getContext('2d');
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0);
+              resolve();
+            };
+            img.onerror = () => reject(new Error('Failed to decode page image'));
+            img.src = url;
+          });
+        } finally {
           URL.revokeObjectURL(url);
-        };
-        img.onerror = () => {
-          setError('Failed to render page');
-          URL.revokeObjectURL(url);
-        };
-        img.src = url;
+        }
 
         setCurrentPage(pageNum);
         pagesViewed.current.add(pageNum);
@@ -160,12 +171,13 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         if (err.response?.status === 403) {
           onPurchaseRequired?.();
         } else {
-          setError('Failed to load page');
+          setError(err?.message === 'Failed to decode page image' ? 'Failed to render page' : 'Failed to load page');
         }
       } finally {
         setLoading(false);
       }
     },
+    // recordPageView is stable enough for analytics; omitting avoids loadPage changing every render
     [bookId, totalPages, accessiblePages, hasFullAccess, onPurchaseRequired, debouncedSaveProgress]
   );
 
