@@ -112,8 +112,8 @@ app.use(express.urlencoded({ extended: true, limit: config.BODY_SIZE_LIMIT }));
 // Security: NoSQL injection + XSS sanitization
 app.use(securityMiddleware);
 
-// Abuse protection (disabled in development)
-if (process.env.NODE_ENV === 'production') {
+// Abuse protection (disabled in development; optional bypass for prod testing — see DISABLE_RATE_LIMITS)
+if (process.env.NODE_ENV === 'production' && !config.DISABLE_RATE_LIMITS) {
   app.use(checkBlocked);
   app.use(trackRequests);
 }

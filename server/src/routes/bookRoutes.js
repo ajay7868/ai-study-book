@@ -12,14 +12,16 @@ const { authMiddleware, optionalAuth } = require('../middleware/authMiddleware')
 const { adminMiddleware } = require('../middleware/adminMiddleware');
 const { bookUpload } = require('../middleware/uploadMiddleware');
 const rateLimit = require('express-rate-limit');
+const { DISABLE_RATE_LIMITS } = require('../utils/constants');
 
-const moodSearchLimiter = rateLimit({
+const moodSearchLimiterCore = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 15,
   keyGenerator: (req) => req.user?.id?.toString() || 'anonymous',
   validate: false,
   message: { success: false, message: 'Too many mood searches. Please wait before trying again.' },
 });
+const moodSearchLimiter = DISABLE_RATE_LIMITS ? (req, res, next) => next() : moodSearchLimiterCore;
 
 // Public routes (with optional auth for purchase/fav status)
 router.get('/', optionalAuth, getBooks);

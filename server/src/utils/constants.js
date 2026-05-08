@@ -10,6 +10,11 @@
 
 const env = (key, fallback) => process.env[key] || fallback;
 const envInt = (key, fallback) => parseInt(process.env[key]) || fallback;
+const envBool = (key, fallback = false) => {
+  const v = process.env[key];
+  if (v === undefined || v === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(v).toLowerCase());
+};
 
 module.exports = {
 
@@ -39,6 +44,8 @@ module.exports = {
   BCRYPT_OTP_ROUNDS: envInt('BCRYPT_OTP_ROUNDS', 10),
   CSRF_TOKEN_MAX_AGE_MS: envInt('CSRF_TOKEN_MAX_AGE_MS', 60 * 60 * 1000),  // 1 hour
   BODY_SIZE_LIMIT: env('BODY_SIZE_LIMIT', '100kb'),
+  /** When true: no express-rate-limit or abuse middleware blocks (production load-testing only). */
+  DISABLE_RATE_LIMITS: envBool('DISABLE_RATE_LIMITS', false),
 
   // ── Rate Limiting ─────────────────────────────────────────
   RATE_LIMIT: {
@@ -49,14 +56,13 @@ module.exports = {
     EXPENSIVE: { windowMs: envInt('RATE_LIMIT_EXPENSIVE_WINDOW_MS', 60 * 60 * 1000), max: envInt('RATE_LIMIT_EXPENSIVE_MAX', 10) },
     STREAM:    { windowMs: envInt('RATE_LIMIT_STREAM_WINDOW_MS', 60 * 1000),        max: envInt('RATE_LIMIT_STREAM_MAX', 20) },
     AI:        { windowMs: envInt('RATE_LIMIT_AI_WINDOW_MS', 10 * 60 * 1000),       max: envInt('RATE_LIMIT_AI_MAX', 20) },
-    READER:    { windowMs: envInt('RATE_LIMIT_READER_WINDOW_MS', 60 * 1000),        max: envInt('RATE_LIMIT_READER_MAX', 30) },
+    READER:    { windowMs: envInt('RATE_LIMIT_READER_WINDOW_MS', 60 * 1000),        max: envInt('RATE_LIMIT_READER_MAX', 90) },
   },
 
   // ── Abuse Protection ──────────────────────────────────────
   ABUSE: {
     WINDOW_MS: envInt('ABUSE_WINDOW_MS', 60 * 1000),
-    MAX_REQUESTS: envInt('ABUSE_MAX_REQUESTS', 60),
-    READER_MAX: envInt('ABUSE_READER_MAX', 30),
+    MAX_REQUESTS: envInt('ABUSE_MAX_REQUESTS', 120),
     CLEANUP_INTERVAL_MS: envInt('ABUSE_CLEANUP_INTERVAL_MS', 5 * 60 * 1000),
     // Block durations in minutes: violation level → duration
     BLOCK_DURATIONS: { 1: 0, 2: 15, 3: 60, 4: 1440, 5: 10080 },

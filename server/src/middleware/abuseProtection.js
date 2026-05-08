@@ -1,5 +1,5 @@
 const BlockedUser = require('../models/BlockedUser');
-const ApiError = require('../utils/ApiError');
+const { ABUSE } = require('../utils/constants');
 
 /**
  * Smart Abuse Protection Middleware
@@ -12,24 +12,16 @@ const ApiError = require('../utils/ApiError');
  * - 5th violation: 7 day block (effectively permanent for abusers)
  *
  * A "violation" = exceeding the rate limit within a time window.
+ *
+ * Reader page GETs are excluded here — they already use `readerLimiter` on the route.
+ * Counting them in the same bucket as all other API calls caused normal reading to trip limits.
  */
 
 // In-memory request counters (reset periodically)
 const requestCounts = new Map();
-const WINDOW_MS = 60 * 1000; // 1 minute window
-const MAX_REQUESTS_PER_MINUTE = 60; // Normal usage: ~60 requests/min
-const READER_MAX_PER_MINUTE = 30; // Reader page fetches: ~30/min max
+const { WINDOW_MS, MAX_REQUESTS, BLOCK_DURATIONS, CLEANUP_INTERVAL_MS } = ABUSE;
 
-// Block durations by violation count (in minutes)
-const BLOCK_DURATIONS = {
-  1: 0,        // Warning only
-  2: 15,       // 15 minutes
-  3: 60,       // 1 hour
-  4: 1440,     // 24 hours
-  5: 10080,    // 7 days
-};
-
-// Clean up old counters every 5 minutes
+// Clean up old counters periodically
 const cleanupInterval = setInterval(() => {
   const now = Date.now();
   for (const [key, data] of requestCounts) {
@@ -37,7 +29,7 @@ const cleanupInterval = setInterval(() => {
       requestCounts.delete(key);
     }
   }
-}, 5 * 60 * 1000);
+}, CLEANUP_INTERVAL_MS);
 // Don't keep the Node.js process alive just for this housekeeping timer (helps tests exit cleanly).
 cleanupInterval.unref?.();
 
@@ -93,6 +85,11 @@ const checkBlocked = async (req, res, next) => {
  * Track request rate and create violations
  */
 const trackRequests = async (req, res, next) => {
+  const url = (req.originalUrl || req.url || '').split('?')[0];
+  if (/\/api\/reader\/[^/]+\/page\/\d+/.test(url)) {
+    return next();
+  }
+
   const ip = req.ip || req.connection?.remoteAddress;
   const userId = req.user?.id;
   const identifier = userId ? `user:${userId}` : `ip:${ip}`;
@@ -106,21 +103,21 @@ const trackRequests = async (req, res, next) => {
   }
   counter.count++;
 
-  // Determine limit based on route
-  const isReaderRoute = req.path.includes('/reader/') || req.path.includes('/page/');
-  const limit = isReaderRoute ? READER_MAX_PER_MINUTE : MAX_REQUESTS_PER_MINUTE;
-
-  // Check if over limit
-  if (counter.count > limit) {
+  if (counter.count > MAX_REQUESTS) {
     try {
       const blockIdentifier = userId ? userId.toString() : ip;
       const blockType = userId ? 'user' : 'ip';
 
-      // Find or create block record
       let block = await BlockedUser.findOne({
         identifier: blockIdentifier,
         type: blockType,
       });
+
+      const nowDate = new Date();
+      if (block && block.blockedUntil <= nowDate) {
+        await BlockedUser.deleteOne({ _id: block._id });
+        block = null;
+      }
 
       if (block) {
         block.violations += 1;
@@ -132,9 +129,8 @@ const trackRequests = async (req, res, next) => {
         });
       }
 
-      // Calculate block duration
       const violationLevel = Math.min(block.violations, 5);
-      const blockMinutes = BLOCK_DURATIONS[violationLevel] || 10080;
+      const blockMinutes = BLOCK_DURATIONS[violationLevel] ?? 10080;
 
       if (blockMinutes > 0) {
         block.blockedUntil = new Date(Date.now() + blockMinutes * 60 * 1000);

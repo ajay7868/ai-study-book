@@ -103,6 +103,12 @@ const validateEnv = () => {
   if (isProd && !process.env.CLIENT_URL) {
     console.warn('[ENV] CLIENT_URL not set — CORS will use default. Set it to your frontend domain.');
   }
+
+  if (isProd && ['1', 'true', 'yes', 'on'].includes(String(process.env.DISABLE_RATE_LIMITS || '').toLowerCase())) {
+    console.warn(
+      '[ENV] DISABLE_RATE_LIMITS is enabled — all express-rate-limit middleware and abuse DB checks are bypassed. Turn it off before public production.'
+    );
+  }
 };
 
 module.exports = validateEnv;
