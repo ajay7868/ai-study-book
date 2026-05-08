@@ -146,6 +146,8 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
               canvas.width = img.width;
               canvas.height = img.height;
               const ctx = canvas.getContext('2d');
+              ctx.imageSmoothingEnabled = true;
+              if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
               ctx.clearRect(0, 0, canvas.width, canvas.height);
               ctx.drawImage(img, 0, 0);
               resolve();

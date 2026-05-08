@@ -109,6 +109,12 @@ const validateEnv = () => {
       '[ENV] DISABLE_RATE_LIMITS is enabled — all express-rate-limit middleware and abuse DB checks are bypassed. Turn it off before public production.'
     );
   }
+
+  if (isProd && ['1', 'true', 'yes', 'on'].includes(String(process.env.DISABLE_AI_QUOTA || '').toLowerCase())) {
+    console.warn(
+      '[ENV] DISABLE_AI_QUOTA is enabled — every user has all AI features with no daily usage cap. Turn it off before public production.'
+    );
+  }
 };
 
 module.exports = validateEnv;

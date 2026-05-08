@@ -36,6 +36,8 @@ const getDocumentParams = (data) => ({
   ...(standardFontDataUrl ? { standardFontDataUrl } : {}),
 });
 
+const { PDF_RENDER_SCALE } = require('../utils/constants');
+
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
 const RENDER_DIR = path.join(UPLOAD_DIR, 'renders');
 
@@ -49,9 +51,10 @@ if (!fs.existsSync(RENDER_DIR)) {
  * Caches rendered pages on disk for performance.
  */
 const renderPage = async (pdfPath, pageNumber, bookId) => {
-  // Check cache first
+  const scale = PDF_RENDER_SCALE;
+  const scaleTag = Math.round(scale * 100);
   const cacheDir = path.join(RENDER_DIR, bookId.toString());
-  const cachePath = path.join(cacheDir, `page-${pageNumber}.png`);
+  const cachePath = path.join(cacheDir, `page-${pageNumber}-${scaleTag}.png`);
 
   if (fs.existsSync(cachePath)) {
     return fs.readFileSync(cachePath);
@@ -69,7 +72,6 @@ const renderPage = async (pdfPath, pageNumber, bookId) => {
     }
 
     const page = await doc.getPage(pageNumber);
-    const scale = 2.0; // High DPI rendering
     const viewport = page.getViewport({ scale });
 
     const canvas = createCanvas(viewport.width, viewport.height);
@@ -78,6 +80,8 @@ const renderPage = async (pdfPath, pageNumber, bookId) => {
     await page.render({
       canvasContext: context,
       viewport,
+      intent: 'print',
+      background: '#ffffff',
     }).promise;
 
     const pngBuffer = canvas.toBuffer('image/png');

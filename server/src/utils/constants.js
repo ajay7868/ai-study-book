@@ -46,6 +46,8 @@ module.exports = {
   BODY_SIZE_LIMIT: env('BODY_SIZE_LIMIT', '100kb'),
   /** When true: no express-rate-limit or abuse middleware blocks (production load-testing only). */
   DISABLE_RATE_LIMITS: envBool('DISABLE_RATE_LIMITS', false),
+  /** When true: all AI endpoints allowed for every user; no daily quota or tier feature gating (testing only). */
+  DISABLE_AI_QUOTA: envBool('DISABLE_AI_QUOTA', false),
 
   // ── Rate Limiting ─────────────────────────────────────────
   RATE_LIMIT: {
@@ -97,7 +99,12 @@ module.exports = {
   },
 
   // ── PDF Rendering ─────────────────────────────────────────
-  PDF_RENDER_SCALE: parseFloat(process.env.PDF_RENDER_SCALE) || 2.0,
+  // Higher = sharper text (larger PNGs / more RAM). Typical 2–3. Capped to avoid OOM on huge pages.
+  PDF_RENDER_SCALE: (() => {
+    const raw = parseFloat(process.env.PDF_RENDER_SCALE);
+    if (!Number.isFinite(raw) || raw <= 0) return 2.75;
+    return Math.min(Math.max(raw, 1), 4);
+  })(),
 
   // ── Logging ───────────────────────────────────────────────
   LOG: {

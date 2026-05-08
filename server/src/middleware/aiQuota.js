@@ -2,7 +2,7 @@ const AIUsage = require('../models/AIUsage');
 const UserSubscription = require('../models/UserSubscription');
 const ApiError = require('../utils/ApiError');
 const asyncHandler = require('../utils/asyncHandler');
-const { AI } = require('../utils/constants');
+const { AI, DISABLE_AI_QUOTA } = require('../utils/constants');
 
 /**
  * Get today's date string in YYYY-MM-DD format (UTC).
@@ -56,8 +56,21 @@ const getDailyUsage = async (userId) => {
  *
  * Usage: router.post('/ask', aiQuota('ask'), askQuestion)
  */
+const UNLIMITED = 999999;
+
 const aiQuota = (feature) => asyncHandler(async (req, res, next) => {
   const userId = req.user.id;
+
+  if (DISABLE_AI_QUOTA) {
+    req.aiQuota = {
+      tier: 'PREMIUM_AI',
+      used: 0,
+      limit: UNLIMITED,
+      remaining: UNLIMITED,
+    };
+    return next();
+  }
+
   const tier = await getUserTier(userId);
   const dailyLimit = AI.QUOTA[tier];
   const allowedFeatures = AI.TIER_FEATURES[tier];
@@ -97,6 +110,20 @@ const aiQuota = (feature) => asyncHandler(async (req, res, next) => {
  * Get usage stats for a user (for the quota check endpoint).
  */
 const getUsageStats = async (userId) => {
+  if (DISABLE_AI_QUOTA) {
+    return {
+      tier: 'premium_ai',
+      daily: {
+        used: 0,
+        limit: UNLIMITED,
+        remaining: UNLIMITED,
+        resetsAt: new Date(new Date().setUTCHours(24, 0, 0, 0)).toISOString(),
+      },
+      features: [...AI.TIER_FEATURES.PREMIUM_AI],
+      breakdown: {},
+    };
+  }
+
   const tier = await getUserTier(userId);
   const usage = await getDailyUsage(userId);
   const dailyLimit = AI.QUOTA[tier];
