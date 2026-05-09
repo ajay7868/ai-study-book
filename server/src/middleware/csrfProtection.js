@@ -69,8 +69,8 @@ const verifyCsrfToken = (token) => {
 /**
  * Middleware: enforce CSRF token on state-changing requests.
  * Skip if request has Authorization Bearer header (SPA + API clients).
- * Skip for `/api/auth/*` — those POSTs run before any JWT exists; the client does not
- * send X-CSRF-Token today, so enforcing here breaks login / OTP / register in production.
+ * Skip for `/api/auth/*` and public vendor/teacher login-register POSTs — no JWT yet; the SPA
+ * does not send X-CSRF-Token on those calls (same as auth).
  */
 const csrfProtection = (req, res, next) => {
   // Only enforce on state-changing methods
@@ -83,6 +83,17 @@ const csrfProtection = (req, res, next) => {
 
   const path = (req.originalUrl || req.url || '').split('?')[0];
   if (path.startsWith('/api/auth')) return next();
+
+  // Public vendor / teacher auth (no JWT yet) — same situation as /api/auth; SPA does not send X-CSRF-Token today.
+  const csrfExemptExactPaths = new Set([
+    '/api/vendor/register',
+    '/api/vendor/login',
+    '/api/vendor/send-otp',
+    '/api/vendor/verify-otp',
+    '/api/teacher/login',
+    '/api/teacher/set-password',
+  ]);
+  if (csrfExemptExactPaths.has(path)) return next();
 
   // For other cookie-based or no-auth POST requests, require CSRF token
   const csrfToken = req.headers['x-csrf-token'];

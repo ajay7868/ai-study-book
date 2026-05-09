@@ -126,18 +126,21 @@ Create the site config:
 sudo nano /etc/nginx/sites-available/studywithpathshala
 ```
 
-Use this config, replacing the domains if needed:
+Use **[deploy/nginx-spa.example.conf](deploy/nginx-spa.example.conf)** as the source of truth, or the block below. Replace `server_name` and **`root`** with the real path to `client/dist` (must contain `index.html` from `npm run build`).
+
+If Nginx logs **internal redirection cycle** to `/index.html`, `root` is wrong or the dist was never deployed — see comments in that file.
 
 ```nginx
 server {
     listen 80;
     server_name studywithpathshala.com www.studywithpathshala.com;
 
-    root /var/www/studywithpathshala/client/dist;
+    root /var/www/studywithpathshala/ai-study-book/client/dist;
     index index.html;
     client_max_body_size 50M;
 
-    location /api/ {
+    # Use ^~ for /uploads/ so cover .jpg URLs are not captured by the extension regex (which would 404 from dist).
+    location ^~ /api/ {
         proxy_pass http://127.0.0.1:5000/api/;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -146,12 +149,17 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    location /uploads/ {
+    location ^~ /uploads/ {
         proxy_pass http://127.0.0.1:5000/uploads/;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ~* \.(?:js|mjs|css|png|jpg|jpeg|gif|ico|svg|webp|woff2?|ttf|eot|map)$ {
+        try_files $uri =404;
+        expires 7d;
     }
 
     location / {

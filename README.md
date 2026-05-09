@@ -15,6 +15,8 @@ npm run dev
 
 ## Production deployment
 
+- **Server env (full template):** [server/production.env.example](server/production.env.example) — on EC2: `cd server && cp production.env.example .env` then edit secrets and domains.
+- **Client build env:** [client/production.env.example](client/production.env.example) — for production `npm run build` / GitHub `VITE_*` secrets.
 - **Step-by-step runbook:** [docs/PRODUCTION_RUNBOOK.md](docs/PRODUCTION_RUNBOOK.md) (single EC2, Nginx, PM2, GoDaddy DNS, Atlas, CI/CD).
 - **Longer walkthrough:** [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)
 - **CI:** GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — tests + client lint/build on PRs / `main`.

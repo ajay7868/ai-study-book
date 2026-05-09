@@ -159,14 +159,34 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         }
         const url = URL.createObjectURL(blob);
         pageBlobUrlRef.current = url;
-        el.src = url;
         try {
           if (typeof el.decode === 'function') {
+            el.src = url;
             await el.decode();
           } else {
             await new Promise((resolve, reject) => {
-              el.onload = () => resolve();
-              el.onerror = () => reject(new Error('Failed to decode page image'));
+              let finished = false;
+              const finishOk = () => {
+                if (finished) return;
+                finished = true;
+                el.onload = null;
+                el.onerror = null;
+                resolve();
+              };
+              const finishErr = () => {
+                if (finished) return;
+                finished = true;
+                el.onload = null;
+                el.onerror = null;
+                reject(new Error('Failed to decode page image'));
+              };
+              el.onload = finishOk;
+              el.onerror = finishErr;
+              el.src = url;
+              if (el.complete) {
+                if (el.naturalWidth > 0) finishOk();
+                else finishErr();
+              }
             });
           }
         } catch (e) {
