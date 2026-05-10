@@ -36,7 +36,18 @@ const getDocumentParams = (data) => ({
   ...(standardFontDataUrl ? { standardFontDataUrl } : {}),
 });
 
-const { PDF_RENDER_SCALE } = require('../utils/constants');
+const {
+  PDF_RENDER_SCALE,
+  PDF_RENDER_MAX_EFFECTIVE_SCALE,
+  PDF_RENDER_QUERY_DPR_MAX,
+} = require('../utils/constants');
+
+function clampQueryDpr(raw) {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  const x = parseFloat(String(v ?? ''), 10);
+  if (!Number.isFinite(x) || x < 1) return 1;
+  return Math.min(x, PDF_RENDER_QUERY_DPR_MAX);
+}
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
 const RENDER_DIR = path.join(UPLOAD_DIR, 'renders');
@@ -49,9 +60,14 @@ if (!fs.existsSync(RENDER_DIR)) {
 /**
  * Render a single PDF page to PNG using pdf.js + node-canvas.
  * Caches rendered pages on disk for performance.
+ * @param {string} pdfPath
+ * @param {number} pageNumber
+ * @param {string|object} bookId Mongo id or string (cache folder name)
+ * @param {{ dpr?: number|string }} [options] Client devicePixelRatio (capped) for sharper HiDPI bitmaps.
  */
-const renderPage = async (pdfPath, pageNumber, bookId) => {
-  const scale = PDF_RENDER_SCALE;
+const renderPage = async (pdfPath, pageNumber, bookId, options = {}) => {
+  const dpr = clampQueryDpr(options.dpr);
+  const scale = Math.min(PDF_RENDER_SCALE * dpr, PDF_RENDER_MAX_EFFECTIVE_SCALE);
   const scaleTag = Math.round(scale * 100);
   const cacheDir = path.join(RENDER_DIR, bookId.toString());
   const cachePath = path.join(cacheDir, `page-${pageNumber}-${scaleTag}.png`);

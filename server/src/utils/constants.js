@@ -105,6 +105,14 @@ module.exports = {
     if (!Number.isFinite(raw) || raw <= 0) return 3.25;
     return Math.min(Math.max(raw, 1), 5);
   })(),
+  // Cap for (PDF_RENDER_SCALE × client dpr) to limit canvas size / RAM on huge PDF pages.
+  PDF_RENDER_MAX_EFFECTIVE_SCALE: (() => {
+    const raw = parseFloat(process.env.PDF_RENDER_MAX_EFFECTIVE_SCALE);
+    if (!Number.isFinite(raw) || raw < 4) return 7.5;
+    return Math.min(raw, 12);
+  })(),
+  // Max `dpr` query value accepted from the reader client (keep in sync with client).
+  PDF_RENDER_QUERY_DPR_MAX: 2.25,
 
   // ── Logging ───────────────────────────────────────────────
   LOG: {

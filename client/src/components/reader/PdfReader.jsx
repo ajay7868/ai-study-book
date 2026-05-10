@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { getPageImage } from '../../api/readerApi';
 import { saveProgress } from '../../api/progressApi';
 import { startSession, endSession, sendHeartbeat } from '../../api/analyticsApi';
@@ -19,6 +19,7 @@ import Loader from '../common/Loader';
 import useReadingSpeed from '../../hooks/useReadingSpeed';
 import useTts from '../../hooks/useTts';
 import offlineManager from '../../utils/offlineManager';
+import { getClampedReaderDpr } from '../../utils/readerDpr';
 import { FiBookmark, FiEdit3, FiCpu, FiSettings, FiBook, FiVolume2 } from 'react-icons/fi';
 
 const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) => {
@@ -38,9 +39,13 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   const [ttsOpen, setTtsOpen] = useState(false);
   const [textFollowOpen, setTextFollowOpen] = useState(false);
+  const [readerDpr, setReaderDpr] = useState(() => getClampedReaderDpr());
   const { getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
   const tts = useTts();
   const pageCache = useRef(new Map());
+  /** Bumps on each loadPage start so overlapping async (e.g. React Strict Mode double effects) cannot revoke the active blob mid-decode. */
+  const pageLoadGenRef = useRef(0);
+  const prevReaderDprRef = useRef(null);
   const progressTimer = useRef(null);
   const sessionId = useRef(null);
   const heartbeatInterval = useRef(null);
@@ -117,6 +122,12 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     return () => clearTimeout(progressTimer.current);
   }, []);
 
+  useEffect(() => {
+    const sync = () => setReaderDpr(getClampedReaderDpr());
+    window.addEventListener('resize', sync);
+    return () => window.removeEventListener('resize', sync);
+  }, []);
+
   // Load and render page
   const loadPage = useCallback(
     async (pageNum) => {
@@ -131,26 +142,39 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         return;
       }
 
+      const myGen = ++pageLoadGenRef.current;
       setLoading(true);
       setError(null);
 
+      const dpr = readerDpr;
+      const cacheKey = `${bookId}:${pageNum}:${dpr}`;
+
       try {
         let blob;
-        if (pageCache.current.has(pageNum)) {
-          blob = pageCache.current.get(pageNum);
+        if (pageCache.current.has(cacheKey)) {
+          blob = pageCache.current.get(cacheKey);
         } else {
           // Try offline cache first, then network
-          const cachedBlob = await offlineManager.getCachedPage(bookId, pageNum).catch(() => null);
+          const cachedBlob = await offlineManager.getCachedPage(bookId, pageNum, dpr).catch(() => null);
+          if (myGen !== pageLoadGenRef.current) return;
           if (cachedBlob) {
             blob = cachedBlob;
           } else {
-            const res = await getPageImage(bookId, pageNum);
+            const res = await getPageImage(bookId, pageNum, dpr);
             blob = res.data;
           }
-          pageCache.current.set(pageNum, blob);
+          if (myGen !== pageLoadGenRef.current) return;
+          pageCache.current.set(cacheKey, blob);
         }
 
-        const el = pageImgRef.current;
+        if (myGen !== pageLoadGenRef.current) return;
+
+        let el = pageImgRef.current;
+        if (!el) {
+          await new Promise((r) => requestAnimationFrame(r));
+          if (myGen !== pageLoadGenRef.current) return;
+          el = pageImgRef.current;
+        }
         if (!el) throw new Error('Reader page surface not ready');
 
         if (pageBlobUrlRef.current) {
@@ -191,37 +215,64 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
           }
         } catch (e) {
           URL.revokeObjectURL(url);
-          pageBlobUrlRef.current = null;
+          if (myGen === pageLoadGenRef.current) pageBlobUrlRef.current = null;
           throw e;
         }
+
+        if (myGen !== pageLoadGenRef.current) return;
 
         setCurrentPage(pageNum);
         pagesViewed.current.add(pageNum);
         debouncedSaveProgress(pageNum);
         recordPageView(pageNum);
 
-        if (pageNum < accessiblePages && !pageCache.current.has(pageNum + 1)) {
-          getPageImage(bookId, pageNum + 1)
-            .then((res) => pageCache.current.set(pageNum + 1, res.data))
+        const nextKey = `${bookId}:${pageNum + 1}:${dpr}`;
+        if (pageNum < accessiblePages && !pageCache.current.has(nextKey)) {
+          getPageImage(bookId, pageNum + 1, dpr)
+            .then((res) => {
+              if (myGen === pageLoadGenRef.current) pageCache.current.set(nextKey, res.data);
+            })
             .catch(() => {});
         }
       } catch (err) {
+        if (myGen !== pageLoadGenRef.current) return;
         if (err.response?.status === 403) {
           onPurchaseRequired?.();
         } else {
           setError(err?.message === 'Failed to decode page image' ? 'Failed to render page' : 'Failed to load page');
         }
       } finally {
-        setLoading(false);
+        if (myGen === pageLoadGenRef.current) setLoading(false);
       }
     },
     // recordPageView is stable enough for analytics; omitting avoids loadPage changing every render
-    [bookId, totalPages, accessiblePages, hasFullAccess, onPurchaseRequired, debouncedSaveProgress]
+    [
+      bookId,
+      totalPages,
+      accessiblePages,
+      hasFullAccess,
+      onPurchaseRequired,
+      debouncedSaveProgress,
+      readerDpr,
+    ]
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    pageCache.current.clear();
     loadPage(initialPage);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bookId/initialPage only; readerDpr handled below
+  }, [bookId, initialPage]);
+
+  useEffect(() => {
+    if (prevReaderDprRef.current === null) {
+      prevReaderDprRef.current = readerDpr;
+      return;
+    }
+    if (prevReaderDprRef.current === readerDpr) return;
+    prevReaderDprRef.current = readerDpr;
+    pageCache.current.clear();
+    loadPage(currentPage);
+  }, [readerDpr, loadPage, currentPage]);
 
   // Keyboard navigation (flipped for RTL)
   useEffect(() => {

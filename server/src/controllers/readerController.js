@@ -33,7 +33,9 @@ const getPage = asyncHandler(async (req, res) => {
     errorMessage: 'Access to this page is restricted',
   });
 
-  const pngBuffer = await renderPage(book.pdfFile, pageNumber, book._id);
+  const pngBuffer = await renderPage(book.pdfFile, pageNumber, book._id, {
+    dpr: req.query.dpr,
+  });
 
   res.set({
     'Content-Type': 'image/png',
@@ -129,7 +131,8 @@ const getOfflineManifest = asyncHandler(async (req, res) => {
   for (let i = 1; i <= accessiblePages; i++) {
     pages.push({
       page: i,
-      url: `/api/reader/${bookIdStr}/page/${i}`,
+      // HiDPI bitmaps for offline reading (must match client offlineManager fallbacks).
+      url: `/api/reader/${bookIdStr}/page/${i}?dpr=2`,
     });
   }
 

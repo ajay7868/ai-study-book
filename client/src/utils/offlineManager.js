@@ -91,17 +91,27 @@ class OfflineManager {
   }
 
   /**
-   * Try to get a page from cache
+   * Try to get a page from cache (tries current dpr, then offline default dpr=2, then legacy key).
+   * @param {number} [dpr] clamped devicePixelRatio from the live reader
    */
-  async getCachedPage(bookId, pageNum) {
+  async getCachedPage(bookId, pageNum, dpr = 1) {
     const cacheName = `${CACHE_PREFIX}${bookId}`;
     const exists = await caches.has(cacheName);
     if (!exists) return null;
 
     const cache = await caches.open(cacheName);
-    const response = await cache.match(`/api/reader/${bookId}/page/${pageNum}`);
-    if (!response) return null;
-    return response.blob();
+    const base = `/api/reader/${bookId}/page/${pageNum}`;
+    const tryPaths = [];
+    const dr = Number(dpr);
+    if (Number.isFinite(dr) && dr > 1) tryPaths.push(`${base}?dpr=${dr}`);
+    tryPaths.push(`${base}?dpr=2`);
+    tryPaths.push(base);
+
+    for (const p of tryPaths) {
+      const response = await cache.match(p);
+      if (response) return response.blob();
+    }
+    return null;
   }
 
   /**
