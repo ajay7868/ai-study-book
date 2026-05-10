@@ -165,7 +165,7 @@ const updateMe = asyncHandler(async (req, res) => {
   if (website !== undefined) update.website = website;
   if (bankDetails) update.bankDetails = bankDetails;
 
-  const vendor = await Vendor.findByIdAndUpdate(req.user.id, update, { new: true }).select('-password');
+  const vendor = await Vendor.findByIdAndUpdate(req.user.id, update, { returnDocument: 'after' }).select('-password');
   res.status(200).json(new ApiResponse(200, { vendor }, 'Profile updated'));
 });
 

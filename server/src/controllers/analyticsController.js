@@ -73,7 +73,7 @@ const heartbeat = asyncHandler(async (req, res) => {
       endedAt: null,
     },
     [{ $set }],
-    { new: true, updatePipeline: true }
+    { returnDocument: 'after', updatePipeline: true }
   );
 
   if (!updated) {

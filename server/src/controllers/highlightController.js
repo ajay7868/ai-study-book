@@ -54,7 +54,7 @@ const updateHighlight = asyncHandler(async (req, res) => {
   const highlight = await Highlight.findOneAndUpdate(
     { _id: req.params.id, user: req.user.id },
     update,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!highlight) {

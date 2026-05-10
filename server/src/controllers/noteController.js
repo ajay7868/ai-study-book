@@ -49,7 +49,7 @@ const updateNote = asyncHandler(async (req, res) => {
   const note = await Note.findOneAndUpdate(
     { _id: req.params.id, user: req.user.id },
     { content },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   if (!note) {

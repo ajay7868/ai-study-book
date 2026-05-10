@@ -30,7 +30,7 @@ const saveProgress = asyncHandler(async (req, res) => {
       lastReadAt: new Date(),
       $max: { totalPagesRead: pageNumber },
     },
-    { upsert: true, new: true, runValidators: true }
+    { upsert: true, returnDocument: 'after', runValidators: true }
   );
 
   // Auto-update reading challenges when a book is completed

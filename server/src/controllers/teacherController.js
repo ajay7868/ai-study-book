@@ -130,7 +130,7 @@ const updateTeacherProfile = asyncHandler(async (req, res) => {
   if (department !== undefined) update.department = department;
   if (designation !== undefined) update.designation = designation;
 
-  const teacher = await Teacher.findByIdAndUpdate(req.user.id, update, { new: true })
+  const teacher = await Teacher.findByIdAndUpdate(req.user.id, update, { returnDocument: 'after' })
     .select('-password');
   res.status(200).json(new ApiResponse(200, { teacher }, 'Profile updated'));
 });

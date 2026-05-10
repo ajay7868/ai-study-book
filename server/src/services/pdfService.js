@@ -1,19 +1,27 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { createCanvas, DOMMatrix: CanvasDOMMatrix } = require('canvas');
+const {
+  createCanvas,
+  DOMMatrix: CanvasDOMMatrix,
+  Path2D: CanvasPath2D,
+  ImageData: CanvasImageData,
+  Image: CanvasImage,
+} = require('canvas');
 
-// Polyfill browser globals that pdfjs-dist expects in Node.js
+// Polyfill browser globals that pdfjs-dist expects in Node.js (order: before pdfjs require).
+// Without Image, inline bitmaps in PDFs throw: TypeError: Image or Canvas expected (drawImage).
 if (typeof globalThis.DOMMatrix === 'undefined') {
   globalThis.DOMMatrix = CanvasDOMMatrix;
 }
 if (typeof globalThis.Path2D === 'undefined') {
-  const { Path2D } = require('canvas');
-  globalThis.Path2D = Path2D;
+  globalThis.Path2D = CanvasPath2D;
 }
 if (typeof globalThis.ImageData === 'undefined') {
-  const { ImageData } = require('canvas');
-  globalThis.ImageData = ImageData;
+  globalThis.ImageData = CanvasImageData;
+}
+if (typeof globalThis.Image === 'undefined') {
+  globalThis.Image = CanvasImage;
 }
 
 // Use pdfjs-dist v3 legacy build (CommonJS, Node.js compatible)

@@ -30,7 +30,7 @@ const joinUniversity = asyncHandler(async (req, res) => {
     const updated = await UniversityInviteCode.findOneAndUpdate(
       { _id: inviteCode._id, $expr: { $lt: ['$usedCount', '$maxUses'] } },
       { $inc: { usedCount: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!updated) {
       throw new ApiError(400, 'This invite code has reached its usage limit');

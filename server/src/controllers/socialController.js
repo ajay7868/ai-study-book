@@ -23,7 +23,7 @@ const followUser = asyncHandler(async (req, res) => {
     await Follow.findOneAndUpdate(
       { follower: req.user.id, following: userId },
       { follower: req.user.id, following: userId },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   } catch (err) {
     if (err.code === 11000) {

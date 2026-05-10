@@ -158,7 +158,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
       status: 'paid',
       paidAt: new Date(),
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!order) {
@@ -175,7 +175,7 @@ const verifyPayment = asyncHandler(async (req, res) => {
   // Add book to user's purchased list
   const user = await User.findByIdAndUpdate(req.user.id, {
     $addToSet: { purchasedBooks: order.book },
-  }, { new: true });
+  }, { returnDocument: 'after' });
 
   // Calculate vendor commission if vendor book
   const book = await Book.findById(order.book).populate('vendor');

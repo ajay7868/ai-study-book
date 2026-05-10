@@ -48,7 +48,7 @@ const approveVendor = asyncHandler(async (req, res) => {
   const vendor = await Vendor.findByIdAndUpdate(
     req.params.id,
     { status: 'approved', approvedAt: new Date(), rejectionReason: '' },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('-password');
   if (!vendor) throw new ApiError(404, 'Vendor not found');
 
@@ -64,7 +64,7 @@ const rejectVendor = asyncHandler(async (req, res) => {
   const vendor = await Vendor.findByIdAndUpdate(
     req.params.id,
     { status: 'rejected', rejectionReason: reason || 'Not specified' },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('-password');
   if (!vendor) throw new ApiError(404, 'Vendor not found');
 
@@ -76,7 +76,7 @@ const rejectVendor = asyncHandler(async (req, res) => {
 
 // @desc    Suspend vendor
 const suspendVendor = asyncHandler(async (req, res) => {
-  const vendor = await Vendor.findByIdAndUpdate(req.params.id, { status: 'suspended' }, { new: true }).select('-password');
+  const vendor = await Vendor.findByIdAndUpdate(req.params.id, { status: 'suspended' }, { returnDocument: 'after' }).select('-password');
   if (!vendor) throw new ApiError(404, 'Vendor not found');
   // Unpublish all vendor's books
   await Book.updateMany({ vendor: vendor._id }, { isPublished: false });
@@ -121,7 +121,7 @@ const restoreBook = asyncHandler(async (req, res) => {
   const book = await Book.findByIdAndUpdate(
     req.params.bookId,
     { approvalStatus: 'approved', isPublished: true },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('vendor', 'phone name');
 
   if (!book) throw new ApiError(404, 'Book not found');
@@ -139,7 +139,7 @@ const updateCommission = asyncHandler(async (req, res) => {
   if (commissionRate === undefined || commissionRate < 0 || commissionRate > 100) {
     throw new ApiError(400, 'Commission rate must be 0-100');
   }
-  const vendor = await Vendor.findByIdAndUpdate(req.params.id, { commissionRate }, { new: true }).select('-password');
+  const vendor = await Vendor.findByIdAndUpdate(req.params.id, { commissionRate }, { returnDocument: 'after' }).select('-password');
   if (!vendor) throw new ApiError(404, 'Vendor not found');
   res.status(200).json(new ApiResponse(200, { vendor }, `Commission set to ${commissionRate}%`));
 });
@@ -158,7 +158,7 @@ const approveBook = asyncHandler(async (req, res) => {
   const book = await Book.findByIdAndUpdate(
     req.params.bookId,
     { approvalStatus: 'approved', isPublished: true },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('vendor', 'phone name');
 
   if (!book) throw new ApiError(404, 'Book not found');
@@ -177,7 +177,7 @@ const rejectBook = asyncHandler(async (req, res) => {
   const book = await Book.findByIdAndUpdate(
     req.params.bookId,
     { approvalStatus: 'rejected', isPublished: false },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('vendor', 'phone name');
 
   if (!book) throw new ApiError(404, 'Book not found');

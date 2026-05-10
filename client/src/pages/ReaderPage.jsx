@@ -45,7 +45,13 @@ const ReaderPage = () => {
     fetchInfo();
   }, [bookSlug, navigate, isAuthenticated]);
 
-  if (loading) return <Loader />;
+  if (loading) {
+    return (
+      <div className="min-h-screen w-full flex items-center justify-center bg-gray-50 dark:bg-gray-950">
+        <Loader className="min-h-0" />
+      </div>
+    );
+  }
   if (!readerInfo) return null;
 
   return (

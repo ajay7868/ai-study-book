@@ -119,7 +119,7 @@ const updateMe = asyncHandler(async (req, res) => {
   const user = await User.findByIdAndUpdate(
     req.user.id,
     updateData,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   ).select('-__v');
 
   res.status(200).json(new ApiResponse(200, { user }, 'Profile updated'));

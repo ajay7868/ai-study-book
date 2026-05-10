@@ -62,13 +62,13 @@ const createCoupon = asyncHandler(async (req, res) => {
 });
 
 const updateCoupon = asyncHandler(async (req, res) => {
-  const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const coupon = await Coupon.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!coupon) throw new ApiError(404, 'Coupon not found');
   res.status(200).json(new ApiResponse(200, { coupon }, 'Coupon updated'));
 });
 
 const deleteCoupon = asyncHandler(async (req, res) => {
-  const coupon = await Coupon.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
+  const coupon = await Coupon.findByIdAndUpdate(req.params.id, { isActive: false }, { returnDocument: 'after' });
   if (!coupon) throw new ApiError(404, 'Coupon not found');
   res.status(200).json(new ApiResponse(200, null, 'Coupon deactivated'));
 });

@@ -32,7 +32,7 @@ const updatePreferences = asyncHandler(async (req, res) => {
   const prefs = await UserPreferences.findOneAndUpdate(
     { user: req.user.id },
     { $set: updates },
-    { new: true, upsert: true, runValidators: true }
+    { returnDocument: 'after', upsert: true, runValidators: true }
   );
 
   res.status(200).json(new ApiResponse(200, prefs, 'Preferences updated'));

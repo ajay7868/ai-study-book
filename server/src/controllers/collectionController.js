@@ -42,13 +42,13 @@ const createCollection = asyncHandler(async (req, res) => {
 });
 
 const updateCollection = asyncHandler(async (req, res) => {
-  const collection = await Collection.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+  const collection = await Collection.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!collection) throw new ApiError(404, 'Collection not found');
   res.status(200).json(new ApiResponse(200, { collection }, 'Collection updated'));
 });
 
 const deleteCollection = asyncHandler(async (req, res) => {
-  const collection = await Collection.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
+  const collection = await Collection.findByIdAndUpdate(req.params.id, { isActive: false }, { returnDocument: 'after' });
   if (!collection) throw new ApiError(404, 'Collection not found');
   res.status(200).json(new ApiResponse(200, null, 'Collection deactivated'));
 });

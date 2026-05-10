@@ -102,7 +102,7 @@ const verifySubscription = asyncHandler(async (req, res) => {
       razorpayPaymentId,
       status: 'active',
     },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('plan', 'name interval duration');
 
   if (!subscription) throw new ApiError(409, 'Subscription could not be updated. Please retry.');
@@ -182,7 +182,7 @@ const updatePlan = asyncHandler(async (req, res) => {
   const plan = await SubscriptionPlan.findByIdAndUpdate(
     req.params.id,
     req.body,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!plan) throw new ApiError(404, 'Plan not found');
   res.status(200).json(new ApiResponse(200, { plan }, 'Plan updated'));
@@ -194,7 +194,7 @@ const deletePlan = asyncHandler(async (req, res) => {
   const plan = await SubscriptionPlan.findByIdAndUpdate(
     req.params.id,
     { isActive: false },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!plan) throw new ApiError(404, 'Plan not found');
   res.status(200).json(new ApiResponse(200, null, 'Plan deactivated'));

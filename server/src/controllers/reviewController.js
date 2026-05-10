@@ -148,7 +148,7 @@ const moderateReview = asyncHandler(async (req, res) => {
   const review = await Review.findByIdAndUpdate(
     req.params.id,
     { isApproved },
-    { new: true }
+    { returnDocument: 'after' }
   ).populate('user', 'name phone').populate('book', 'title');
 
   if (!review) {

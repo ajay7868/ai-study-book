@@ -375,16 +375,27 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
 
       <div
         ref={containerRef}
-        className="flex-1 flex items-start justify-center w-full overflow-auto pt-1 pb-8"
+        className="relative flex-1 flex items-start justify-center w-full overflow-auto pt-1 pb-8 min-h-[40vh]"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
-        {loading && !pageImgRef.current?.naturalWidth && <Loader />}
+        {loading && (
+          <div
+            className="absolute inset-0 z-10 flex items-center justify-center bg-black/15 backdrop-blur-[1px]"
+            aria-busy="true"
+            aria-live="polite"
+          >
+            <div className="rounded-2xl bg-gray-900/90 px-8 py-6 shadow-xl border border-gray-700/80">
+              <Loader className="min-h-0" />
+            </div>
+          </div>
+        )}
 
         {error && (
-          <div className="text-red-400 text-center py-12">
+          <div className="text-red-400 text-center py-12 relative z-[1]">
             <p className="text-sm">{error}</p>
             <button
+              type="button"
               onClick={() => loadPage(currentPage)}
               className="mt-3 px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm"
             >
@@ -394,16 +405,15 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         )}
 
         <div
-          className="relative w-full max-w-3xl mx-auto px-1 sm:px-2"
+          className="relative z-[1] w-full max-w-3xl mx-auto px-1 sm:px-2"
           style={readerZoomStyle}
         >
           <img
             ref={pageImgRef}
             alt=""
             draggable={false}
-            className="max-w-full w-auto h-auto shadow-lg sm:shadow-2xl block mx-auto rounded-sm select-none"
+            className={`max-w-full w-auto h-auto shadow-lg sm:shadow-2xl block mx-auto rounded-sm select-none transition-opacity duration-200 ${loading ? 'opacity-40' : 'opacity-100'}`}
             style={{
-              display: loading && !pageImgRef.current?.naturalWidth ? 'none' : 'block',
               filter: getCanvasFilter(),
               maxHeight: 'calc(100vh - 60px)',
               imageRendering: 'high-quality',
