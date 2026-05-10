@@ -4,4 +4,4 @@ Disallow: /admin/
 Disallow: /profile
 Disallow: /read/
 
-Sitemap: https://studywithpathshala.com/sitemap.xml
+Sitemap: https://studypathshala.com/sitemap.xml

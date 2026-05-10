@@ -1,14 +1,18 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getBooks } from '../api/bookApi';
 import { getCategories } from '../api/categoryApi';
 import BookGrid from '../components/books/BookGrid';
 import Pagination from '../components/common/Pagination';
 import Loader from '../components/common/Loader';
 import MoodSearch from '../components/books/MoodSearch';
+import SEO from '../components/common/SEO';
+import SeoFaqSection from '../components/common/SeoFaqSection';
 import { useAuth } from '../context/AuthContext';
 import { FiSearch, FiX, FiFilter, FiGrid, FiList, FiBookOpen, FiSliders } from 'react-icons/fi';
 import { formatPrice } from '../utils/formatters';
+import { DEFAULT_SEO_KEYWORDS, getBookPath, SITE_URL } from '../utils/seo';
+import { getPublicSeoForPath, getFaqGraphEntityForPath } from '../utils/seoPublicMetadata';
 
 const BookBrowsePage = () => {
   const { isAuthenticated } = useAuth();
@@ -75,10 +79,42 @@ const BookBrowsePage = () => {
   };
 
   const hasActiveFilters = category || isFree || search;
-  const selectedCategory = categories.find((c) => c._id === category);
+  const selectedCategory = categories.find((c) => c._id === category || c.slug === category);
+  const pageTitle = selectedCategory
+    ? `${selectedCategory.name} Books Online`
+    : isFree === 'true'
+      ? 'Free Books Online'
+      : 'Browse Books Online';
+  const pageDescription = selectedCategory
+    ? `Browse ${selectedCategory.name} ebooks and books online on StudyWithPathShala. Find textbooks, notes, free books, and study material with AI-powered reading tools.`
+    : 'Browse ebooks, free books, paid books, textbooks, notes, and study materials on StudyWithPathShala, an AI-powered online book platform for students.';
+  const canonicalUrl = selectedCategory
+    ? `/books?category=${selectedCategory.slug || selectedCategory._id}`
+    : isFree
+      ? `/books?isFree=${isFree}`
+      : '/books';
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <SEO
+        title={pageTitle}
+        description={pageDescription}
+        keywords={`${selectedCategory?.name || 'books'}, ${DEFAULT_SEO_KEYWORDS}, browse ebooks, online book search, AI book search`}
+        url={canonicalUrl}
+        robots={search ? 'noindex, follow' : 'index, follow'}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'CollectionPage',
+              name: pageTitle,
+              description: pageDescription,
+            },
+            ...(search ? [] : [getFaqGraphEntityForPath('/books', SITE_URL)].filter(Boolean)),
+          ],
+        }}
+      />
+
       {/* Hero header */}
       <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 py-8">
@@ -198,9 +234,9 @@ const BookBrowsePage = () => {
                 {categories.map((cat) => (
                   <button
                     key={cat._id}
-                    onClick={() => updateParams('category', cat._id)}
+                    onClick={() => updateParams('category', cat.slug || cat._id)}
                     className={`px-3.5 py-2 rounded-xl text-sm font-medium transition-all ${
-                      category === cat._id
+                      category === cat._id || category === cat.slug
                         ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200'
                         : 'bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200'
                     }`}
@@ -312,9 +348,9 @@ const BookBrowsePage = () => {
             {viewMode === 'list' ? (
               <div className="space-y-3">
                 {books.map((book) => (
-                  <a
+                  <Link
                     key={book._id}
-                    href={`/books/${book.slug || book._id}`}
+                    to={getBookPath(book)}
                     className="flex gap-4 bg-white border border-gray-200 rounded-xl p-4 hover:shadow-md transition-shadow"
                   >
                     <div className="w-20 h-28 bg-gray-100 rounded-lg overflow-hidden shrink-0">
@@ -347,7 +383,7 @@ const BookBrowsePage = () => {
                         )}
                       </div>
                     </div>
-                  </a>
+                  </Link>
                 ))}
               </div>
             ) : (
@@ -362,6 +398,10 @@ const BookBrowsePage = () => {
           </>
         )}
       </div>
+
+      {!search && (
+        <SeoFaqSection faq={getPublicSeoForPath('/books', SITE_URL)?.faq} />
+      )}
     </div>
   );
 };

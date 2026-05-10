@@ -13,6 +13,7 @@ import { formatPrice } from '../utils/formatters';
 import SEO from '../components/common/SEO';
 import ShareButton from '../components/books/ShareButton';
 import { validateCoupon } from '../api/couponApi';
+import { buildAbsoluteUrl, DEFAULT_SEO_KEYWORDS, getBookPath, getCategoryPath, getPlainTextExcerpt } from '../utils/seo';
 import toast from 'react-hot-toast';
 import { FiBookOpen, FiUser, FiLayers, FiClock, FiEye, FiShield, FiArrowRight } from 'react-icons/fi';
 
@@ -68,6 +69,10 @@ const BookDetailPage = () => {
   const canRead = book.isFree || book.isPurchased;
   const readTime = Math.ceil(book.totalPages * 1.5); // ~1.5 min per page estimate
   const finalPrice = appliedCoupon?.finalAmount ?? book.price;
+  const bookPath = getBookPath(book);
+  const seoDescription = getPlainTextExcerpt(
+    book.description || `Read ${book.title} by ${book.author} on StudyWithPathShala with online preview, reviews, and study tools.`
+  );
 
   const handleApplyCoupon = async () => {
     if (!isAuthenticated) {
@@ -103,31 +108,60 @@ const BookDetailPage = () => {
     <div className="min-h-screen bg-gray-50">
       <SEO
         title={`${book.title} by ${book.author}`}
-        description={book.description || `Read "${book.title}" by ${book.author} on StudyWithPathShala.`}
-        keywords={`${book.title}, ${book.author}, ${book.category?.name || ''}, read online`}
+        description={seoDescription}
+        keywords={`${book.title}, ${book.author}, ${book.category?.name || ''}, ebook, read online, online textbook, ${DEFAULT_SEO_KEYWORDS}`}
         ogImage={book.coverImage ? `${BASE_URL}/uploads/${book.coverImage}` : undefined}
         ogType="book"
+        url={bookPath}
         jsonLd={{
           '@context': 'https://schema.org',
-          '@type': 'Book',
-          name: book.title,
-          author: { '@type': 'Person', name: book.author },
-          description: book.description,
-          numberOfPages: book.totalPages,
-          genre: book.category?.name,
-          offers: {
-            '@type': 'Offer',
-            price: book.isFree ? 0 : book.price / 100,
-            priceCurrency: 'INR',
-            availability: 'https://schema.org/InStock',
-          },
-          ...(book.averageRating > 0 && {
-            aggregateRating: {
-              '@type': 'AggregateRating',
-              ratingValue: book.averageRating,
-              reviewCount: book.totalReviews,
+          '@graph': [
+            {
+              '@type': 'Book',
+              url: buildAbsoluteUrl(bookPath),
+              name: book.title,
+              author: { '@type': 'Person', name: book.author },
+              description: seoDescription,
+              numberOfPages: book.totalPages,
+              genre: book.category?.name,
+              offers: {
+                '@type': 'Offer',
+                price: book.isFree ? 0 : book.price / 100,
+                priceCurrency: 'INR',
+                availability: 'https://schema.org/InStock',
+              },
+              ...(book.averageRating > 0 && {
+                aggregateRating: {
+                  '@type': 'AggregateRating',
+                  ratingValue: book.averageRating,
+                  reviewCount: book.totalReviews,
+                },
+              }),
             },
-          }),
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                {
+                  '@type': 'ListItem',
+                  position: 1,
+                  name: 'Home',
+                  item: buildAbsoluteUrl('/'),
+                },
+                {
+                  '@type': 'ListItem',
+                  position: 2,
+                  name: 'Books',
+                  item: buildAbsoluteUrl('/books'),
+                },
+                {
+                  '@type': 'ListItem',
+                  position: 3,
+                  name: book.title,
+                  item: buildAbsoluteUrl(bookPath),
+                },
+              ],
+            },
+          ],
         }}
       />
 
@@ -159,7 +193,7 @@ const BookDetailPage = () => {
               {/* Category chip */}
               {book.category && (
                 <Link
-                  to={`/books?category=${book.category._id}`}
+                  to={getCategoryPath(book.category)}
                   className="inline-flex items-center gap-1 text-xs text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full font-medium hover:bg-indigo-100 transition-colors mb-3"
                 >
                   <FiLayers className="text-[10px]" /> {book.category.name}
@@ -341,7 +375,7 @@ const BookDetailPage = () => {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-bold text-gray-900">More in {book.category?.name}</h2>
               <Link
-                to={`/books?category=${book.category?._id}`}
+                to={getCategoryPath(book.category)}
                 className="text-indigo-600 text-sm font-medium flex items-center gap-1 hover:text-indigo-700"
               >
                 View all <FiArrowRight className="text-xs" />

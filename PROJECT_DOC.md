@@ -425,7 +425,7 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=
 SMTP_PASS=
-SMTP_FROM=StudyWithPathShala <noreply@studywithpathshala.com>
+SMTP_FROM=StudyWithPathShala <noreply@studypathshala.com>
 
 # Optional: Google Gemini AI (free key at https://aistudio.google.com/apikey)
 GEMINI_API_KEY=AIzaSy...

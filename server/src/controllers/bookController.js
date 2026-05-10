@@ -1,6 +1,8 @@
 const path = require('path');
 const fs = require('fs');
+const mongoose = require('mongoose');
 const Book = require('../models/Book');
+const Category = require('../models/Category');
 const Favorite = require('../models/Favorite');
 const User = require('../models/User');
 const ApiError = require('../utils/ApiError');
@@ -34,7 +36,12 @@ const getBooks = asyncHandler(async (req, res) => {
   ];
 
   if (category) {
-    filter.category = category;
+    if (/^[0-9a-fA-F]{24}$/.test(category) && mongoose.Types.ObjectId.isValid(category)) {
+      filter.category = category;
+    } else {
+      const categoryDoc = await Category.findOne({ slug: category, isActive: true }).select('_id').lean();
+      filter.category = categoryDoc?._id || null;
+    }
   }
   if (isFree !== undefined) {
     filter.isFree = isFree === 'true';

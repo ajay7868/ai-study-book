@@ -3,6 +3,7 @@ import { formatPrice } from '../../utils/formatters';
 import FavoriteButton from './FavoriteButton';
 import StarRating from './StarRating';
 import { useAuth } from '../../context/AuthContext';
+import { getBookPath } from '../../utils/seo';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const BASE_URL = API_URL.replace('/api', '');
@@ -12,7 +13,7 @@ const BookCard = ({ book }) => {
 
   return (
     <Link
-      to={`/books/${book.slug || book._id}`}
+      to={getBookPath(book)}
       className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow group"
     >
       <div className="relative aspect-[3/4] bg-gray-100 overflow-hidden">

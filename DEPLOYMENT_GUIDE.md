@@ -73,7 +73,7 @@ Set production values:
 ```env
 NODE_ENV=production
 PORT=5000
-CLIENT_URL=https://studywithpathshala.com
+CLIENT_URL=https://studypathshala.com
 MONGODB_URI=mongodb+srv://...
 JWT_SECRET=...
 ENCRYPTION_KEY=...
@@ -133,7 +133,7 @@ If Nginx logs **internal redirection cycle** to `/index.html`, `root` is wrong o
 ```nginx
 server {
     listen 80;
-    server_name studywithpathshala.com www.studywithpathshala.com;
+    server_name studypathshala.com www.studypathshala.com;
 
     root /var/www/studywithpathshala/ai-study-book/client/dist;
     index index.html;
@@ -188,14 +188,14 @@ In GoDaddy DNS:
 Wait for DNS propagation, then verify:
 
 ```bash
-dig studywithpathshala.com
-curl http://studywithpathshala.com/api/health
+dig studypathshala.com
+curl http://studypathshala.com/api/health
 ```
 
 ## 7. Enable HTTPS
 
 ```bash
-sudo certbot --nginx -d studywithpathshala.com -d www.studywithpathshala.com
+sudo certbot --nginx -d studypathshala.com -d www.studypathshala.com
 sudo certbot renew --dry-run
 ```
 
@@ -215,7 +215,7 @@ EC2_APP_DIR=/var/www/studywithpathshala
 VITE_API_URL=/api
 VITE_RAZORPAY_KEY_ID=<public Razorpay key>
 VITE_ADSENSE_CLIENT=<optional>
-PROD_HEALTH_URL=https://studywithpathshala.com/api/health
+PROD_HEALTH_URL=https://studypathshala.com/api/health
 ```
 
 On every push to `main` or `master`, GitHub Actions will:
@@ -233,7 +233,7 @@ On every push to `main` or `master`, GitHub Actions will:
 From your local machine:
 
 ```bash
-API_BASE=https://studywithpathshala.com FRONTEND_URL=https://studywithpathshala.com ./scripts/smoke-check.sh
+API_BASE=https://studypathshala.com FRONTEND_URL=https://studypathshala.com ./scripts/smoke-check.sh
 ```
 
 Then manually test:

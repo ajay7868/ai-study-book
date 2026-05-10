@@ -4,6 +4,10 @@ import { getPlans, subscribePlan, verifySubscription } from '../api/subscription
 import { useAuth } from '../context/AuthContext';
 import { formatPrice } from '../utils/formatters';
 import Loader from '../components/common/Loader';
+import SEO from '../components/common/SEO';
+import SeoFaqSection from '../components/common/SeoFaqSection';
+import { DEFAULT_SEO_KEYWORDS, SITE_URL } from '../utils/seo';
+import { getPublicSeoForPath, getFaqGraphEntityForPath } from '../utils/seoPublicMetadata';
 import toast from 'react-hot-toast';
 import { FiCheck } from 'react-icons/fi';
 import { loadRazorpayScript, openRazorpayCheckout } from '../utils/razorpay';
@@ -89,6 +93,24 @@ const PricingPage = () => {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-12">
+      <SEO
+        title="Pricing Plans"
+        description="Choose a StudyWithPathShala plan for unlimited access to ebooks, online textbooks, free and paid books, and AI-powered study tools for students."
+        keywords={`${DEFAULT_SEO_KEYWORDS}, ebook subscription, online books subscription, student study plan, unlimited books, AI study tools pricing`}
+        url="/pricing"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'WebPage',
+              name: 'StudyWithPathShala Pricing Plans',
+              description: 'Subscription plans for unlimited ebook reading, online textbooks, and AI-powered study tools.',
+            },
+            getFaqGraphEntityForPath('/pricing', SITE_URL),
+          ].filter(Boolean),
+        }}
+      />
+
       <div className="text-center mb-12">
         <h1 className="text-4xl font-bold text-gray-900 mb-3 text-balance">Choose Your Plan</h1>
         <p className="text-lg text-gray-600">Unlock unlimited access to all books</p>
@@ -145,6 +167,8 @@ const PricingPage = () => {
           ))}
         </div>
       )}
+
+      <SeoFaqSection faq={getPublicSeoForPath('/pricing', SITE_URL)?.faq} />
     </div>
   );
 };

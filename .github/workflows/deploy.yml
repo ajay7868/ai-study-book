@@ -3,7 +3,7 @@
 # Required GitHub Actions secrets:
 #   EC2_HOST, EC2_USER, EC2_SSH_KEY, EC2_APP_DIR
 #   VITE_API_URL, VITE_RAZORPAY_KEY_ID              (VITE_ADSENSE_CLIENT optional)
-#   PROD_HEALTH_URL                                 (e.g. https://studywithpathshala.com/api/health)
+#   PROD_HEALTH_URL                                 (e.g. https://studypathshala.com/api/health)
 name: Deploy
 
 on:

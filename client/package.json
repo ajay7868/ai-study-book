@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --configLoader native",
-    "build:staging": "vite build --configLoader native --mode staging",
-    "build:production": "vite build --configLoader native --mode production",
+    "build": "vite build --configLoader native && node scripts/prerender-seo.mjs",
+    "build:staging": "vite build --configLoader native --mode staging && node scripts/prerender-seo.mjs",
+    "build:production": "vite build --configLoader native --mode production && node scripts/prerender-seo.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

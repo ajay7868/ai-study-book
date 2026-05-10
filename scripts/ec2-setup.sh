@@ -51,14 +51,14 @@ sudo tee /etc/nginx/sites-available/studywithpathshala > /dev/null <<'NGINX'
 # Redirect root domain to www (CloudFront serves React app there)
 server {
     listen 80;
-    server_name studywithpathshala.com;
-    return 301 https://www.studywithpathshala.com$request_uri;
+    server_name studypathshala.com;
+    return 301 https://www.studypathshala.com$request_uri;
 }
 
 # API server
 server {
     listen 80;
-    server_name api.studywithpathshala.com;
+    server_name api.studypathshala.com;
 
     client_max_body_size 50M;
 
@@ -102,5 +102,5 @@ echo "     pm2 start ecosystem.config.js"
 echo "     pm2 save && pm2 startup"
 echo ""
 echo "  4. Get SSL certificate:"
-echo "     sudo certbot --nginx -d api.studywithpathshala.com"
+echo "     sudo certbot --nginx -d api.studypathshala.com"
 echo ""

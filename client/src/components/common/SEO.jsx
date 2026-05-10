@@ -1,19 +1,25 @@
 import { useEffect } from 'react';
-
-const BASE_URL = 'https://studywithpathshala.com';
+import { buildAbsoluteUrl, DEFAULT_SEO_KEYWORDS } from '../../utils/seo';
 
 const SEO = ({
   title = 'StudyWithPathShala',
-  description = 'Read books online for free. StudyWithPathShala is your digital pathshala for students to access textbooks, notes, and study materials.',
-  keywords = 'online books, read books online, free books, student books, study materials, textbooks, StudyWithPathShala',
+  description = 'StudyWithPathShala is an AI-powered ebook and online book platform for students to read ebooks, textbooks, notes, and study materials with smart learning tools.',
+  keywords = DEFAULT_SEO_KEYWORDS,
   ogImage = '/og-image.png',
   ogType = 'website',
   url,
+  robots = 'index, follow',
   jsonLd,
 }) => {
-  const fullTitle = title === 'StudyWithPathShala'
-    ? 'StudyWithPathShala - Read Books Online | Free & Paid Books for Students'
-    : `${title} | StudyWithPathShala`;
+  const trimmed = String(title).trim();
+  const fullTitle =
+    title === 'StudyWithPathShala'
+      ? 'StudyWithPathShala - Read Books Online | Free & Paid Books for Students'
+      : trimmed.endsWith('StudyWithPathShala')
+        ? trimmed
+        : `${trimmed} | StudyWithPathShala`;
+  const canonicalUrl = buildAbsoluteUrl(url || window.location.pathname + window.location.search);
+  const imageUrl = buildAbsoluteUrl(ogImage);
 
   useEffect(() => {
     // Title
@@ -34,20 +40,22 @@ const SEO = ({
     setMeta('description', description);
     setMeta('keywords', keywords);
     setMeta('author', 'StudyWithPathShala');
+    setMeta('robots', robots);
 
     // Open Graph
     setMeta('og:title', fullTitle, true);
     setMeta('og:description', description, true);
     setMeta('og:type', ogType, true);
-    setMeta('og:url', url || window.location.href, true);
-    setMeta('og:image', ogImage.startsWith('http') ? ogImage : `${BASE_URL}${ogImage}`, true);
+    setMeta('og:url', canonicalUrl, true);
+    setMeta('og:image', imageUrl, true);
     setMeta('og:site_name', 'StudyWithPathShala', true);
+    setMeta('og:locale', 'en_IN', true);
 
     // Twitter Card
     setMeta('twitter:card', 'summary_large_image');
     setMeta('twitter:title', fullTitle);
     setMeta('twitter:description', description);
-    setMeta('twitter:image', ogImage.startsWith('http') ? ogImage : `${BASE_URL}${ogImage}`);
+    setMeta('twitter:image', imageUrl);
 
     // JSON-LD Structured Data
     let scriptEl = document.querySelector('#json-ld');
@@ -70,8 +78,8 @@ const SEO = ({
       canonical.rel = 'canonical';
       document.head.appendChild(canonical);
     }
-    canonical.href = url || window.location.href;
-  }, [fullTitle, description, keywords, ogImage, ogType, url, jsonLd]);
+    canonical.href = canonicalUrl;
+  }, [fullTitle, description, keywords, ogType, robots, canonicalUrl, imageUrl, jsonLd]);
 
   return null;
 };

@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { FiShare2, FiCopy, FiCheck } from 'react-icons/fi';
 import { FaWhatsapp } from 'react-icons/fa';
 import toast from 'react-hot-toast';
+import { buildAbsoluteUrl, getBookPath } from '../../utils/seo';
 
 const ShareButton = ({ book }) => {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const shareUrl = `${window.location.origin}/books/${book._id}`;
+  const shareUrl = buildAbsoluteUrl(getBookPath(book));
   const shareText = `Check out "${book.title}" by ${book.author} on StudyWithPathShala!`;
 
   const handleCopy = async () => {

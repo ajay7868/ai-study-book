@@ -20,7 +20,7 @@ module.exports = {
 
   // ── Branding ──────────────────────────────────────────────
   APP_NAME: env('APP_NAME', 'StudyWithPathShala'),
-  APP_DOMAIN: env('APP_DOMAIN', 'studywithpathshala.com'),
+  APP_DOMAIN: env('APP_DOMAIN', 'studypathshala.com'),
 
   // ── File Uploads ──────────────────────────────────────────
   UPLOAD_DIR: env('UPLOAD_DIR', './uploads'),

@@ -313,7 +313,7 @@ An all-in-one reading platform that combines:
 
 ### This Week
 - [ ] Deploy app to production (Railway/Render + Vercel)
-- [ ] Buy domain: studywithpathshala.com (or rebrand)
+- [ ] Buy domain: studypathshala.com (or rebrand)
 - [ ] Upload 10 free PDF books
 - [ ] Share with 20 friends for beta testing
 - [ ] Create Instagram page

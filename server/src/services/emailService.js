@@ -81,7 +81,7 @@ const sendPurchaseReceipt = async (order, user, book) => {
   `;
 
   await mailer.sendMail({
-    from: process.env.SMTP_FROM || '"StudyWithPathShala" <noreply@studywithpathshala.com>',
+    from: process.env.SMTP_FROM || '"StudyWithPathShala" <noreply@studypathshala.com>',
     to: user.email,
     subject: `Purchase Receipt - ${book.title}`,
     html,
@@ -123,7 +123,7 @@ const sendTeacherInvite = async (email, universityName, teacherName, inviteToken
   `;
 
   await mailer.sendMail({
-    from: process.env.SMTP_FROM || '"StudyWithPathShala" <noreply@studywithpathshala.com>',
+    from: process.env.SMTP_FROM || '"StudyWithPathShala" <noreply@studypathshala.com>',
     to: email,
     subject: `You're invited to teach on ${APP_NAME} - ${universityName}`,
     html,

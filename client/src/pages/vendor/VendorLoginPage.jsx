@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { vendorLogin, vendorSendOtp, vendorVerifyOtp } from '../../api/vendorApi';
+import SEO from '../../components/common/SEO';
 import toast from 'react-hot-toast';
 import { FiMail, FiPhone } from 'react-icons/fi';
 
@@ -67,6 +68,12 @@ const VendorLoginPage = () => {
 
   return (
     <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gray-50 px-4">
+      <SEO
+        title="Vendor Login"
+        description="Login to the StudyWithPathShala vendor portal to manage ebooks, textbooks, university books, sales, and earnings."
+        url="/vendor/login"
+        robots="noindex, follow"
+      />
       <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-gray-200 p-8">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Vendor Login</h1>
         <p className="text-sm text-gray-500 mb-6">Manage your books and earnings</p>
@@ -139,7 +146,7 @@ const VendorLoginPage = () => {
         )}
 
         <p className="text-center text-sm text-gray-500 mt-4">
-          Want to sell books? <Link to="/vendor/register" className="text-indigo-600 font-medium hover:text-indigo-700">Register as vendor</Link>
+          Want to sell books? <Link to="/sell-books" className="text-indigo-600 font-medium hover:text-indigo-700">Register as vendor</Link>
         </p>
       </div>
     </div>

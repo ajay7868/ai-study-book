@@ -36,7 +36,7 @@ const sendSms = async (phone, message) => {
 
 // Vendor notifications
 const notifyVendorApproved = (phone, name) =>
-  sendSms(phone, `Hi ${name}! Your StudyWithPathShala vendor account has been approved. Login at studywithpathshala.com/vendor/login to start uploading books and earning!`);
+  sendSms(phone, `Hi ${name}! Your StudyWithPathShala vendor account has been approved. Login at studypathshala.com/vendor/login to start uploading books and earning!`);
 
 const notifyVendorRejected = (phone, name, reason) =>
   sendSms(phone, `Hi ${name}, your StudyWithPathShala vendor application was not approved. Reason: ${reason}. You can contact support for more details.`);

@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { vendorRegister } from '../../api/vendorApi';
+import SEO from '../../components/common/SEO';
+import SeoFaqSection from '../../components/common/SeoFaqSection';
+import { DEFAULT_SEO_KEYWORDS, SITE_URL } from '../../utils/seo';
+import { getPublicSeoForPath, getFaqGraphEntityForPath } from '../../utils/seoPublicMetadata';
 import toast from 'react-hot-toast';
 
 const VendorRegisterPage = () => {
@@ -10,6 +14,15 @@ const VendorRegisterPage = () => {
   });
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const isUniversityOnboarding = location.pathname.includes('university-onboarding');
+  const seoTitle = isUniversityOnboarding
+    ? 'University Ebook Platform Onboarding'
+    : 'Sell Books Online - Vendor Onboarding';
+  const seoDescription = isUniversityOnboarding
+    ? 'Onboard your university or institution on StudyWithPathShala to share private ebooks, textbooks, course books, notes, and AI-powered study materials with students.'
+    : 'Sell ebooks, textbooks, notes, and study materials online with StudyWithPathShala. Authors, publishers, vendors, and institutions can onboard and reach students through an AI-powered book platform.';
+  const seoUrl = isUniversityOnboarding ? '/university-onboarding' : '/sell-books';
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -28,10 +41,39 @@ const VendorRegisterPage = () => {
   };
 
   return (
-    <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gray-50 px-4 py-8">
+    <div className="min-h-[calc(100vh-64px)] flex flex-col items-center justify-center bg-gray-50 px-4 py-8">
+      <SEO
+        title={seoTitle}
+        description={seoDescription}
+        keywords={`sell books online, vendor onboarding, university onboarding, institution ebook platform, publisher platform, author platform, upload ebooks, sell textbooks online, ${DEFAULT_SEO_KEYWORDS}`}
+        url={seoUrl}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'WebPage',
+              name: seoTitle,
+              description: seoDescription,
+            },
+            getFaqGraphEntityForPath(seoUrl, SITE_URL),
+          ].filter(Boolean),
+        }}
+      />
       <div className="w-full max-w-lg bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Become a Vendor</h1>
-        <p className="text-sm text-gray-500 mb-6">Sell your books on StudyWithPathShala. Earn 70% on every sale.</p>
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          {isUniversityOnboarding ? 'Onboard Your University' : 'Become a Vendor'}
+        </h1>
+        <p className="text-sm text-gray-500 mb-3">
+          {isUniversityOnboarding
+            ? 'Bring your institution to StudyWithPathShala and share ebooks, course books, notes, and private study material with students.'
+            : 'Sell your ebooks, textbooks, notes, and study material on StudyWithPathShala. Earn 70% on every sale.'}
+        </p>
+        <div className="mb-6 rounded-xl bg-indigo-50 px-4 py-3 text-xs text-indigo-700">
+          Public onboarding URL:{' '}
+          <span className="font-semibold">
+            {isUniversityOnboarding ? 'studypathshala.com/university-onboarding' : 'studypathshala.com/sell-books'}
+          </span>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -86,6 +128,10 @@ const VendorRegisterPage = () => {
         <p className="text-center text-sm text-gray-500 mt-4">
           Already a vendor? <Link to="/vendor/login" className="text-indigo-600 font-medium">Login</Link>
         </p>
+      </div>
+
+      <div className="mt-8 w-full max-w-3xl">
+        <SeoFaqSection faq={getPublicSeoForPath(seoUrl, SITE_URL)?.faq} />
       </div>
     </div>
   );

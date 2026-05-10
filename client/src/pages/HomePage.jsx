@@ -8,7 +8,10 @@ import BookGrid from '../components/books/BookGrid';
 import Loader from '../components/common/Loader';
 import Logo from '../components/common/Logo';
 import SEO from '../components/common/SEO';
+import SeoFaqSection from '../components/common/SeoFaqSection';
 import RecommendationCarousel from '../components/books/RecommendationCarousel';
+import { DEFAULT_SEO_KEYWORDS, getCategoryPath, SITE_URL } from '../utils/seo';
+import { getPublicSeoForPath, buildHomePageJsonLd } from '../utils/seoPublicMetadata';
 import {
   FiArrowRight, FiBookOpen, FiCpu, FiHeadphones, FiEdit3,
   FiTarget, FiUsers, FiTrendingUp, FiZap, FiStar, FiUnlock,
@@ -120,20 +123,10 @@ const HomePage = () => {
     <div className="min-h-screen bg-white">
       <SEO
         title="StudyWithPathShala"
-        description="Padho. Samjho. Score Karo. Read textbooks online with AI-powered study tools — highlights, notes, quizzes & flashcards. Built for college students. Join free."
-        keywords="online books, free textbooks, college books, study materials, read online, StudyWithPathShala, AI study assistant"
-        jsonLd={{
-          '@context': 'https://schema.org',
-          '@type': 'WebSite',
-          name: 'StudyWithPathShala',
-          url: 'https://studywithpathshala.com',
-          description: 'Online book reading platform for students',
-          potentialAction: {
-            '@type': 'SearchAction',
-            target: 'https://studywithpathshala.com/books?search={search_term_string}',
-            'query-input': 'required name=search_term_string',
-          },
-        }}
+        description="StudyWithPathShala is an AI-powered ebook platform and online book library for students. Read ebooks, textbooks, free books, notes, and study materials with highlights, quizzes, flashcards, and an AI study assistant."
+        keywords={`${DEFAULT_SEO_KEYWORDS}, best ebook platform for students, online book platform India, AI ebook reader, college books online`}
+        url="/"
+        jsonLd={buildHomePageJsonLd(SITE_URL)}
       />
 
       {/* ===== HERO ===== */}
@@ -165,7 +158,7 @@ const HomePage = () => {
             </h1>
 
             <p className="text-base sm:text-lg text-white/80 mb-8 max-w-xl mx-auto leading-relaxed">
-              India's smartest book reading platform. Read textbooks with
+              India's smartest ebook and online book platform. Read textbooks with
               <span className="text-white font-semibold"> AI study tools</span>,
               highlights, notes, quizzes & flashcards — all in your browser.
             </p>
@@ -295,7 +288,7 @@ const HomePage = () => {
               {categories.map((cat) => (
                 <Link
                   key={cat._id}
-                  to={`/books?category=${cat._id}`}
+                  to={getCategoryPath(cat)}
                   className="group bg-white border border-gray-200 rounded-2xl p-4 text-center hover:border-indigo-300 hover:shadow-md transition-all"
                 >
                   <div className="w-12 h-12 mx-auto mb-3 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -387,15 +380,17 @@ const HomePage = () => {
         </section>
       )}
 
+      <SeoFaqSection faq={getPublicSeoForPath('/', SITE_URL)?.faq} />
+
       {/* ===== VENDOR CTA ===== */}
       <section className="py-10 bg-gray-50 border-t border-gray-200">
         <div className="max-w-4xl mx-auto px-4 text-center">
           <p className="text-gray-500 text-sm mb-2">Are you a publisher or author?</p>
           <Link
-            to="/vendor/register"
+            to="/sell-books"
             className="inline-flex items-center gap-2 text-indigo-600 font-semibold hover:text-indigo-700 text-sm"
           >
-            Start selling your books on PathShala <FiArrowRight className="text-xs" />
+            Sell books or onboard your university <FiArrowRight className="text-xs" />
           </Link>
         </div>
       </section>
@@ -408,7 +403,7 @@ const HomePage = () => {
             <div className="flex items-center gap-6 text-xs">
               <Link to="/books" className="hover:text-white transition-colors">Books</Link>
               <Link to="/pricing" className="hover:text-white transition-colors">Pricing</Link>
-              <Link to="/vendor/register" className="hover:text-white transition-colors">Sell Books</Link>
+              <Link to="/sell-books" className="hover:text-white transition-colors">Sell Books</Link>
             </div>
             <p className="text-xs text-gray-500">
               &copy; {new Date().getFullYear()} StudyWithPathShala

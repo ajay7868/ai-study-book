@@ -90,6 +90,8 @@ const router = createBrowserRouter([
         element: <ProtectedRoute><PurchaseHistoryPage /></ProtectedRoute>,
       },
       { path: 'pricing', element: <PricingPage /> },
+      { path: 'sell-books', element: <VendorRegisterPage /> },
+      { path: 'university-onboarding', element: <VendorRegisterPage /> },
       {
         path: 'subscription',
         element: <ProtectedRoute><SubscriptionManagePage /></ProtectedRoute>,

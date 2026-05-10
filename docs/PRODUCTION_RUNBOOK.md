@@ -15,7 +15,7 @@ GoDaddy DNS -> EC2 Elastic IP
 - [ ] **Run checks before deploying**: `cd server && npm test`, `cd client && npm run lint && npm run build`.
 - [ ] **Production env on EC2**: copy [server/production.env.example](../server/production.env.example) to `server/.env` and replace all placeholders (broader than `.env.example`).
 - [ ] **Atlas network access**: attach an Elastic IP to EC2, then allowlist that IP in MongoDB Atlas.
-- [ ] **CORS**: set `CLIENT_URL=https://studywithpathshala.com` or your final HTTPS domain.
+- [ ] **CORS**: set `CLIENT_URL=https://studypathshala.com` or your final HTTPS domain.
 - [ ] **OTP**: set `OTP_MODE=random` for production-style random OTPs; leaving it unset uses fixed `123456`.
 - [ ] **Razorpay**: keep test keys until checkout and payment verification are tested end to end.
 - [ ] **Log directory**: set `LOG_DIR=./logs` in `server/.env` when PM2 runs as `ubuntu` (cannot create `/var/log/studywithpathshala` without root). The app also auto-falls back to `server/logs` if `LOG_DIR` is not writable.
@@ -25,7 +25,7 @@ Minimum production `server/.env` values:
 ```env
 NODE_ENV=production
 PORT=5000
-CLIENT_URL=https://studywithpathshala.com
+CLIENT_URL=https://studypathshala.com
 LOG_DIR=./logs
 MONGODB_URI=mongodb+srv://...
 JWT_SECRET=...
@@ -166,7 +166,7 @@ In GoDaddy DNS:
 After DNS resolves:
 
 ```bash
-sudo certbot --nginx -d studywithpathshala.com -d www.studywithpathshala.com
+sudo certbot --nginx -d studypathshala.com -d www.studypathshala.com
 sudo certbot renew --dry-run
 ```
 
@@ -184,7 +184,7 @@ EC2_APP_DIR=/var/www/studywithpathshala/ai-study-book
 VITE_API_URL=/api
 VITE_RAZORPAY_KEY_ID=<public Razorpay key>
 VITE_ADSENSE_CLIENT=<optional>
-PROD_HEALTH_URL=https://studywithpathshala.com/api/health
+PROD_HEALTH_URL=https://studypathshala.com/api/health
 ```
 
 `EC2_APP_DIR` must be the **absolute path to the git checkout root** (the folder that contains `client/` and `server/`). The workflow writes built assets to `$EC2_APP_DIR/client/dist`.
@@ -230,7 +230,7 @@ The client `build` script uses `--configLoader native` so Vite does not bundle t
 After deploy:
 
 ```bash
-API_BASE=https://studywithpathshala.com FRONTEND_URL=https://studywithpathshala.com ./scripts/smoke-check.sh
+API_BASE=https://studypathshala.com FRONTEND_URL=https://studypathshala.com ./scripts/smoke-check.sh
 ```
 
 Manual checks:

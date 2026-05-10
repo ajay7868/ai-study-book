@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { joinUniversity } from '../api/studentUniversityApi';
+import SEO from '../components/common/SEO';
 import toast from 'react-hot-toast';
 import { FiKey } from 'react-icons/fi';
 
@@ -26,6 +27,12 @@ const UniversityJoinPage = () => {
 
   return (
     <div className="max-w-md mx-auto mt-12">
+      <SEO
+        title="Join University"
+        description="Join your university on StudyWithPathShala with an invite code to access private ebooks, textbooks, course books, notes, and study materials."
+        url="/join-university"
+        robots="noindex, follow"
+      />
       <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center">
         <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <FiKey className="text-2xl text-indigo-600" />
