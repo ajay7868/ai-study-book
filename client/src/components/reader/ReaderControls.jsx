@@ -16,6 +16,8 @@ const ReaderControls = ({
   zoom,
   onPageChange,
   onZoomChange,
+  onToggleFullscreen,
+  isFullscreen = false,
   isRtl = false,
   extraButtons,
   bookTitle,
@@ -23,7 +25,6 @@ const ReaderControls = ({
 }) => {
   const [pageInput, setPageInput] = useState('');
   const [showTools, setShowTools] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const navigate = useNavigate();
 
   const progress = totalPages > 0 ? Math.round((currentPage / totalPages) * 100) : 0;
@@ -34,16 +35,6 @@ const ReaderControls = ({
     if (num >= 1 && num <= totalPages) {
       onPageChange(num);
       setPageInput('');
-    }
-  };
-
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-      setIsFullscreen(true);
-    } else {
-      document.exitFullscreen().catch(() => {});
-      setIsFullscreen(false);
     }
   };
 
@@ -136,9 +127,10 @@ const ReaderControls = ({
 
             {/* Fullscreen */}
             <button
-              onClick={toggleFullscreen}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.07] active:scale-95 transition-all hidden sm:flex items-center justify-center"
+              onClick={onToggleFullscreen}
+              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/[0.07] active:scale-95 transition-all flex items-center justify-center"
               title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
             >
               {isFullscreen ? <FiMinimize2 className="text-sm" /> : <FiMaximize2 className="text-sm" />}
             </button>
@@ -215,6 +207,14 @@ const ReaderControls = ({
                 aria-label="Zoom in"
               >
                 <FiZoomIn className="text-sm" />
+              </button>
+              <button
+                onClick={onToggleFullscreen}
+                className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-white/[0.07] transition-all"
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              >
+                {isFullscreen ? <FiMinimize2 className="text-sm" /> : <FiMaximize2 className="text-sm" />}
               </button>
             </div>
 

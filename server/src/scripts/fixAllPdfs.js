@@ -169,9 +169,10 @@ async function main() {
     const testBook = await Book.findOne({ isFree: true, title: 'Pride and Prejudice' });
     if (testBook) {
       const { renderPage } = require('../services/pdfService');
-      const buf = await renderPage(testBook.pdfFile, 2, 'render-test');
-      console.log(`  Test render: ${buf.length} bytes (page 2 of Pride and Prejudice)`);
-      console.log(`  ${buf.length > 15000 ? 'PASS - content visible' : 'WARN - might still be blank'}`);
+      const rendered = await renderPage(testBook.pdfFile, 2, 'render-test');
+      const size = rendered?.buffer?.length || 0;
+      console.log(`  Test render: ${size} bytes (page 2 of Pride and Prejudice)`);
+      console.log(`  ${size > 15000 ? 'PASS - content visible' : 'WARN - might still be blank'}`);
     }
   } catch (e) {
     console.log('  Test render failed:', e.message);

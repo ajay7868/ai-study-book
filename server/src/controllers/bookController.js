@@ -9,6 +9,8 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { getPageCount, clearRenderCache } = require('../services/pdfService');
+const { scheduleBookTextIndex } = require('../services/bookTextIndexService');
+const { schedulePdfSync } = require('../services/bookAssetService');
 const { findBookBySlugOrId } = require('../utils/findBook');
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
@@ -159,9 +161,12 @@ const createBook = asyncHandler(async (req, res) => {
     previewPages: previewPages || 5,
     isFree: isFree === 'true',
     price: isFree === 'true' ? 0 : parseInt(price) || 0,
+    pdfVersion: 1,
   });
 
   await book.populate('category', 'name slug');
+  scheduleBookTextIndex(book._id, { force: true });
+  schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
 
   res.status(201).json(new ApiResponse(201, { book }, 'Book created successfully'));
 });
@@ -200,6 +205,8 @@ const updateBook = asyncHandler(async (req, res) => {
     const pdfFile = req.files.pdfFile[0];
     book.pdfFile = pdfFile.path;
     book.totalPages = await getPageCount(pdfFile.path);
+    book.pdfVersion = Math.max(1, parseInt(book.pdfVersion || 1, 10)) + 1;
+    book.pdfStorageKey = '';
   }
 
   // Handle cover replacement
@@ -216,6 +223,10 @@ const updateBook = asyncHandler(async (req, res) => {
 
   await book.save();
   await book.populate('category', 'name slug');
+  if (req.files && req.files.pdfFile) {
+    scheduleBookTextIndex(book._id, { force: true });
+    schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
+  }
 
   res.status(200).json(new ApiResponse(200, { book }, 'Book updated'));
 });

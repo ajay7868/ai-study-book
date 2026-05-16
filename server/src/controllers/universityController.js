@@ -10,6 +10,8 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { getPageCount } = require('../services/pdfService');
+const { scheduleBookTextIndex } = require('../services/bookTextIndexService');
+const { schedulePdfSync } = require('../services/bookAssetService');
 const { sendTeacherInvite } = require('../services/emailService');
 const logger = require('../config/logger');
 const { DEFAULT_COMMISSION_RATE, INVITE_TOKEN_EXPIRES_HOURS } = require('../utils/constants');
@@ -387,9 +389,12 @@ const uploadUniversityBook = asyncHandler(async (req, res) => {
     visibility: bookVisibility,
     approvalStatus: 'approved',
     isPublished: true,
+    pdfVersion: 1,
   });
 
   await Vendor.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: 1 } });
+  scheduleBookTextIndex(book._id, { force: true });
+  schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
 
   res.status(201).json(new ApiResponse(201, { book }, 'Book uploaded successfully'));
 });

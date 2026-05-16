@@ -9,6 +9,8 @@ const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { generateToken } = require('../services/tokenService');
 const { getPageCount } = require('../services/pdfService');
+const { scheduleBookTextIndex } = require('../services/bookTextIndexService');
+const { schedulePdfSync } = require('../services/bookAssetService');
 const logger = require('../config/logger');
 
 // ============ AUTH ============
@@ -215,9 +217,12 @@ const uploadBook = asyncHandler(async (req, res) => {
     visibility: bookVisibility,
     approvalStatus: 'pending',
     isPublished: false,
+    pdfVersion: 1,
   });
 
   await Teacher.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: 1 } });
+  scheduleBookTextIndex(book._id, { force: true });
+  schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
 
   res.status(201).json(new ApiResponse(201, { book }, 'Book uploaded. Pending approval.'));
 });

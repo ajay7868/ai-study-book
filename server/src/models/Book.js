@@ -38,6 +38,15 @@ const bookSchema = new mongoose.Schema(
       type: String,
       required: [true, 'PDF file is required'],
     },
+    pdfStorageKey: {
+      type: String,
+      default: '',
+    },
+    pdfVersion: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     totalPages: {
       type: Number,
       default: 0,

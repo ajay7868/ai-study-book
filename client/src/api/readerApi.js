@@ -1,5 +1,6 @@
 import api from './axiosInstance';
 import { getClampedReaderDpr } from '../utils/readerDpr';
+import { getPreferredReaderImageFormat } from '../utils/readerImageFormat';
 
 export const getBookReaderInfo = (bookId) => api.get(`/reader/${bookId}/info`);
 
@@ -10,9 +11,13 @@ export const getBookReaderInfo = (bookId) => api.get(`/reader/${bookId}/info`);
  */
 export const getPageImage = (bookId, pageNum, dpr = getClampedReaderDpr()) => {
   const config = { responseType: 'blob' };
+  const params = { fmt: getPreferredReaderImageFormat() };
   const x = Number(dpr);
-  if (Number.isFinite(x) && x > 1) config.params = { dpr: x };
+  if (Number.isFinite(x) && x > 1) params.dpr = x;
+  config.params = params;
   return api.get(`/reader/${bookId}/page/${pageNum}`, config);
 };
 
 export const getOfflineManifest = (bookId) => api.get(`/reader/${bookId}/offline-manifest`);
+export const searchInsideBook = (bookId, q, limit = 10) => api.get(`/reader/${bookId}/search`, { params: { q, limit } });
+export const getPageTextContent = (bookId, pageNum) => api.get(`/reader/${bookId}/page/${pageNum}/text`);

@@ -26,6 +26,16 @@ module.exports = {
   UPLOAD_DIR: env('UPLOAD_DIR', './uploads'),
   MAX_PDF_SIZE: envInt('MAX_PDF_SIZE', 52428800),       // 50MB
   MAX_COVER_SIZE: envInt('MAX_COVER_SIZE', 5242880),    // 5MB
+  // Optional object storage (S3/S3-compatible). When disabled, local disk is used.
+  STORAGE_PROVIDER: env('STORAGE_PROVIDER', 'local'),   // local | s3
+  STORAGE_BUCKET: env('STORAGE_BUCKET', ''),
+  STORAGE_REGION: env('STORAGE_REGION', 'us-east-1'),
+  STORAGE_ENDPOINT: env('STORAGE_ENDPOINT', ''),        // For S3-compatible providers
+  STORAGE_FORCE_PATH_STYLE: envBool('STORAGE_FORCE_PATH_STYLE', false),
+  STORAGE_ACCESS_KEY_ID: env('STORAGE_ACCESS_KEY_ID', ''),
+  STORAGE_SECRET_ACCESS_KEY: env('STORAGE_SECRET_ACCESS_KEY', ''),
+  STORAGE_CDN_BASE_URL: env('STORAGE_CDN_BASE_URL', ''), // Optional CDN origin for signed/public URLs
+  STORAGE_SIGNED_URL_TTL_SEC: envInt('STORAGE_SIGNED_URL_TTL_SEC', 300),
 
   // ── OTP ───────────────────────────────────────────────────
   OTP_EXPIRY_MINUTES: envInt('OTP_EXPIRY_MINUTES', 5),
@@ -113,6 +123,13 @@ module.exports = {
   })(),
   // Max `dpr` query value accepted from the reader client (keep in sync with client).
   PDF_RENDER_QUERY_DPR_MAX: 2.25,
+  // Output format and quality tunables for server-side fallback page derivatives.
+  PDF_RENDER_DEFAULT_FORMAT: env('PDF_RENDER_DEFAULT_FORMAT', 'webp'), // png | webp | jpeg
+  PDF_RENDER_WEBP_QUALITY: envInt('PDF_RENDER_WEBP_QUALITY', 88),
+  PDF_RENDER_JPEG_QUALITY: envInt('PDF_RENDER_JPEG_QUALITY', 88),
+  PDF_RENDER_RESPONSE_CACHE_MAX_AGE_SEC: envInt('PDF_RENDER_RESPONSE_CACHE_MAX_AGE_SEC', 300),
+  PDF_RENDER_INDEX_ON_UPLOAD: envBool('PDF_RENDER_INDEX_ON_UPLOAD', true),
+  PDF_TEXT_SEARCH_MAX_RESULTS: envInt('PDF_TEXT_SEARCH_MAX_RESULTS', 25),
 
   // ── Logging ───────────────────────────────────────────────
   LOG: {

@@ -23,12 +23,16 @@
     "test:university": "jest --testPathPattern=university --detectOpenHandles --forceExit",
     "test:teacher": "jest --testPathPattern=teacher --detectOpenHandles --forceExit",
     "test:student": "jest --testPathPattern=student-university --detectOpenHandles --forceExit",
-    "test:visibility": "jest --testPathPattern=book-visibility --detectOpenHandles --forceExit"
+    "test:visibility": "jest --testPathPattern=book-visibility --detectOpenHandles --forceExit",
+    "reader:audit": "node src/scripts/auditReaderRenderQuality.js",
+    "reader:load:smoke": "node src/scripts/readerLoadSmoke.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1046.0",
+    "@aws-sdk/s3-request-presigner": "^3.1046.0",
     "@google/generative-ai": "^0.24.1",
     "bcryptjs": "^3.0.3",
     "canvas": "^3.2.1",

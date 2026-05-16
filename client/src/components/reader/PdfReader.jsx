@@ -1,5 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
-import { getPageImage } from '../../api/readerApi';
+import { getPageImage, searchInsideBook } from '../../api/readerApi';
 import { saveProgress } from '../../api/progressApi';
 import { startSession, endSession, sendHeartbeat } from '../../api/analyticsApi';
 import { useAuth } from '../../context/AuthContext';
@@ -15,18 +15,22 @@ import DictionaryPanel from './DictionaryPanel';
 import OfflineDownloadButton from './OfflineDownloadButton';
 import TtsControls from './TtsControls';
 import TextFollowPanel from './TextFollowPanel';
+import ReaderSearchPanel from './ReaderSearchPanel';
 import Loader from '../common/Loader';
 import useReadingSpeed from '../../hooks/useReadingSpeed';
 import useTts from '../../hooks/useTts';
 import offlineManager from '../../utils/offlineManager';
 import { getClampedReaderDpr } from '../../utils/readerDpr';
-import { FiBookmark, FiEdit3, FiCpu, FiSettings, FiBook, FiVolume2 } from 'react-icons/fi';
+import { FiBookmark, FiEdit3, FiCpu, FiSettings, FiBook, FiVolume2, FiSearch } from 'react-icons/fi';
 
 const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) => {
   /** Page bitmap: `<img>` so the compositor scales one PNG (avoids canvas copy + extra blur). */
   const pageImgRef = useRef(null);
   const pageBlobUrlRef = useRef(null);
+  const readerRootRef = useRef(null);
   const containerRef = useRef(null);
+  const controlsHideTimerRef = useRef(null);
+  const hadNativeFullscreenRef = useRef(false);
   const [currentPage, setCurrentPage] = useState(initialPage);
   const [zoom, setZoom] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -37,8 +41,12 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [ttsOpen, setTtsOpen] = useState(false);
   const [textFollowOpen, setTextFollowOpen] = useState(false);
+  const [isImmersive, setIsImmersive] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [showImmersiveControls, setShowImmersiveControls] = useState(true);
   const [readerDpr, setReaderDpr] = useState(() => getClampedReaderDpr());
   const { getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
   const tts = useTts();
@@ -56,6 +64,13 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const isRtl = textDirection === 'rtl';
   const { getEstimate, recordPageView } = useReadingSpeed(bookId, isAuthenticated);
 
+  const handleSearch = useCallback(async (query) => {
+    const q = String(query || '').trim();
+    if (!q) return [];
+    const res = await searchInsideBook(bookId, q, 20);
+    return res?.data?.data?.results || [];
+  }, [bookId]);
+
   const readerZoomStyle = useMemo(() => {
     const z = zoom * fontSizeZoom;
     if (Math.abs(z - 1) < 0.001) return {};
@@ -64,6 +79,41 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     }
     return { transform: `scale(${z})`, transformOrigin: 'top center' };
   }, [zoom, fontSizeZoom]);
+
+  const anyPanelOpen = sidebarOpen || aiPanelOpen || settingsOpen || dictionaryOpen || searchOpen || ttsOpen || textFollowOpen;
+
+  const revealImmersiveControls = useCallback(() => {
+    if (!isImmersive) return;
+    setShowImmersiveControls(true);
+  }, [isImmersive]);
+
+  const toggleImmersive = useCallback(async () => {
+    if (isImmersive) {
+      if (document.fullscreenElement) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // Ignore fullscreen API errors and still leave immersive mode.
+        }
+      }
+      setIsImmersive(false);
+      setIsNativeFullscreen(false);
+      setShowImmersiveControls(true);
+      return;
+    }
+
+    setIsImmersive(true);
+    setShowImmersiveControls(true);
+
+    const target = readerRootRef.current;
+    if (target && typeof target.requestFullscreen === 'function') {
+      try {
+        await target.requestFullscreen();
+      } catch {
+        // iOS Safari and some in-app browsers reject requestFullscreen.
+      }
+    }
+  }, [isImmersive]);
 
   useEffect(() => () => {
     if (pageBlobUrlRef.current) {
@@ -123,10 +173,63 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   }, []);
 
   useEffect(() => {
+    return () => {
+      if (controlsHideTimerRef.current) clearTimeout(controlsHideTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
     const sync = () => setReaderDpr(getClampedReaderDpr());
     window.addEventListener('resize', sync);
     return () => window.removeEventListener('resize', sync);
   }, []);
+
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      const fullscreenNode = document.fullscreenElement;
+      const root = readerRootRef.current;
+      const active = Boolean(fullscreenNode && root && (fullscreenNode === root || root.contains(fullscreenNode)));
+      setIsNativeFullscreen(active);
+
+      if (!active && hadNativeFullscreenRef.current) {
+        setIsImmersive(false);
+        setShowImmersiveControls(true);
+      }
+      hadNativeFullscreenRef.current = active;
+    };
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isImmersive || anyPanelOpen || !showImmersiveControls) return undefined;
+
+    controlsHideTimerRef.current = setTimeout(() => {
+      setShowImmersiveControls(false);
+    }, 2200);
+
+    return () => {
+      if (controlsHideTimerRef.current) {
+        clearTimeout(controlsHideTimerRef.current);
+      }
+    };
+  }, [isImmersive, anyPanelOpen, showImmersiveControls, currentPage]);
+
+  useEffect(() => {
+    if (!isImmersive) return undefined;
+
+    const onActivity = () => setShowImmersiveControls(true);
+    window.addEventListener('mousemove', onActivity);
+    window.addEventListener('keydown', onActivity);
+    window.addEventListener('touchstart', onActivity, { passive: true });
+
+    return () => {
+      window.removeEventListener('mousemove', onActivity);
+      window.removeEventListener('keydown', onActivity);
+      window.removeEventListener('touchstart', onActivity);
+    };
+  }, [isImmersive]);
 
   // Load and render page
   const loadPage = useCallback(
@@ -309,30 +412,52 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     }
   };
 
+  const handleReaderSurfaceClick = (e) => {
+    if (!isImmersive) return;
+    if (e.target.closest('button, input, textarea, select, a, [role="dialog"]')) return;
+    setShowImmersiveControls((prev) => !prev);
+  };
+
   return (
-    <div className={`reader-container flex flex-col items-center min-h-screen ${themeBackground} ${fontFamilyClass}`} role="application" aria-label="Book reader">
+    <div
+      ref={readerRootRef}
+      className={`reader-container flex flex-col items-center ${
+        isImmersive ? 'fixed inset-0 z-40 h-[100dvh] overflow-hidden' : 'min-h-screen'
+      } ${themeBackground} ${fontFamilyClass}`}
+      role="application"
+      aria-label="Book reader"
+      data-native-fullscreen={isNativeFullscreen ? 'true' : 'false'}
+    >
       {/* Screen reader page announcement */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         Page {currentPage} of {hasFullAccess ? totalPages : accessiblePages}
       </div>
-      <ReaderControls
-        currentPage={currentPage}
-        totalPages={hasFullAccess ? totalPages : accessiblePages}
-        zoom={zoom}
-        onPageChange={loadPage}
-        onZoomChange={setZoom}
-        isRtl={isRtl}
-        bookTitle={readerInfo?.title}
-        bookAuthor={readerInfo?.author}
-        extraButtons={
-          isAuthenticated && (
-            <div className="flex items-center gap-0.5 flex-wrap">
+      <div
+        className={`w-full z-30 transition-all duration-300 ${
+          isImmersive && !showImmersiveControls ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
+        }`}
+      >
+        <ReaderControls
+          currentPage={currentPage}
+          totalPages={hasFullAccess ? totalPages : accessiblePages}
+          zoom={zoom}
+          onPageChange={loadPage}
+          onZoomChange={setZoom}
+          onToggleFullscreen={toggleImmersive}
+          isFullscreen={isImmersive}
+          isRtl={isRtl}
+          bookTitle={readerInfo?.title}
+          bookAuthor={readerInfo?.author}
+          extraButtons={
+            isAuthenticated && (
+              <div className="flex items-center gap-0.5 flex-wrap">
               {/* Offline download */}
               <OfflineDownloadButton bookId={bookId} />
 
               {/* Tool buttons - compact with labels on sm+ */}
               {[
                 { icon: FiEdit3, active: highlightMode, label: 'Highlight', color: 'yellow', onClick: () => setHighlightMode(!highlightMode) },
+                  { icon: FiSearch, active: searchOpen, label: 'Search', color: 'cyan', onClick: () => { setSearchOpen(!searchOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
                 { icon: FiBook, active: dictionaryOpen, label: 'Dict', color: 'green', onClick: () => { setDictionaryOpen(!dictionaryOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
                 { icon: FiVolume2, active: ttsOpen, label: 'TTS', color: 'green', onClick: () => { setTtsOpen(!ttsOpen); setTextFollowOpen(!ttsOpen); } },
                 { icon: FiSettings, active: settingsOpen, label: 'Settings', color: 'indigo', onClick: () => { setSettingsOpen(!settingsOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
@@ -368,16 +493,31 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
                   ))}
                 </div>
               )}
-            </div>
-          )
-        }
-      />
+              </div>
+            )
+          }
+        />
+      </div>
+
+      {isImmersive && !showImmersiveControls && (
+        <button
+          type="button"
+          onClick={revealImmersiveControls}
+          className="fixed top-[max(8px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full text-[11px] text-slate-300 bg-black/45 backdrop-blur-sm"
+          aria-label="Show reader controls"
+        >
+          Show controls
+        </button>
+      )}
 
       <div
         ref={containerRef}
-        className="relative flex-1 flex items-start justify-center w-full overflow-auto pt-1 pb-8 min-h-[40vh]"
+        className={`relative flex-1 flex items-start justify-center w-full overflow-auto ${
+          isImmersive ? 'pt-0 pb-[max(8px,env(safe-area-inset-bottom))] min-h-0' : 'pt-1 pb-8 min-h-[40vh]'
+        }`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
+        onClick={handleReaderSurfaceClick}
       >
         {loading && (
           <div
@@ -415,7 +555,9 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
             className={`max-w-full w-auto h-auto shadow-lg sm:shadow-2xl block mx-auto rounded-sm select-none transition-opacity duration-200 ${loading ? 'opacity-40' : 'opacity-100'}`}
             style={{
               filter: getCanvasFilter(),
-              maxHeight: 'calc(100vh - 60px)',
+              maxHeight: isImmersive
+                ? (showImmersiveControls ? 'calc(100dvh - 92px)' : 'calc(100dvh - 16px)')
+                : 'calc(100vh - 60px)',
               imageRendering: 'high-quality',
             }}
             aria-label={`Page ${currentPage} of ${hasFullAccess ? totalPages : accessiblePages}`}
@@ -451,6 +593,16 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
           onPageJump={loadPage}
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Reader Search Panel */}
+      {isAuthenticated && (
+        <ReaderSearchPanel
+          isOpen={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          onSearch={handleSearch}
+          onPageJump={loadPage}
         />
       )}
 
@@ -508,7 +660,14 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
       )}
 
       {/* Progress bar */}
-      <div className="fixed bottom-0 left-0 right-0 h-1 bg-gray-800 z-10">
+      <div
+        className={`fixed bottom-0 left-0 right-0 h-1 bg-gray-800 z-10 transition-opacity duration-300 ${
+          isImmersive && !showImmersiveControls ? 'opacity-35' : 'opacity-100'
+        }`}
+        style={{
+          bottom: 'max(0px, env(safe-area-inset-bottom))',
+        }}
+      >
         <div
           className="h-full bg-indigo-500 transition-all duration-300"
           style={{

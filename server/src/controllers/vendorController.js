@@ -9,6 +9,8 @@ const asyncHandler = require('../utils/asyncHandler');
 const { generateToken } = require('../services/tokenService');
 const { generateOtp, sendOtpSms } = require('../services/otpService');
 const { getPageCount } = require('../services/pdfService');
+const { scheduleBookTextIndex } = require('../services/bookTextIndexService');
+const { schedulePdfSync } = require('../services/bookAssetService');
 
 // ============ AUTH ============
 
@@ -216,10 +218,13 @@ const uploadBook = asyncHandler(async (req, res) => {
     vendor: req.user.id,
     approvalStatus: 'pending', // Needs admin approval
     isPublished: false, // Not live until approved
+    pdfVersion: 1,
   });
 
   // Update vendor book count
   await Vendor.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: 1 } });
+  scheduleBookTextIndex(book._id, { force: true });
+  schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
 
   res.status(201).json(new ApiResponse(201, { book }, 'Book uploaded. Pending admin approval.'));
 });

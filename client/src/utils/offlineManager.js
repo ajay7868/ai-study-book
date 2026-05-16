@@ -103,7 +103,13 @@ class OfflineManager {
     const base = `/api/reader/${bookId}/page/${pageNum}`;
     const tryPaths = [];
     const dr = Number(dpr);
-    if (Number.isFinite(dr) && dr > 1) tryPaths.push(`${base}?dpr=${dr}`);
+    if (Number.isFinite(dr) && dr > 1) {
+      tryPaths.push(`${base}?dpr=${dr}&fmt=webp`);
+      tryPaths.push(`${base}?dpr=${dr}&fmt=png`);
+      tryPaths.push(`${base}?dpr=${dr}`);
+    }
+    tryPaths.push(`${base}?dpr=2&fmt=webp`);
+    tryPaths.push(`${base}?dpr=2&fmt=png`);
     tryPaths.push(`${base}?dpr=2`);
     tryPaths.push(base);
 
