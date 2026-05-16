@@ -1,8 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const { Readable } = require('stream');
-const { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, DeleteObjectsCommand } = require('@aws-sdk/client-s3');
-const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const {
   UPLOAD_DIR,
   STORAGE_PROVIDER,
@@ -19,8 +17,34 @@ const {
 const LOCAL_ASSET_ROOT = path.join(UPLOAD_DIR, 'assets');
 if (!fs.existsSync(LOCAL_ASSET_ROOT)) fs.mkdirSync(LOCAL_ASSET_ROOT, { recursive: true });
 
-const s3Enabled = STORAGE_PROVIDER === 's3'
+let S3Client;
+let PutObjectCommand;
+let GetObjectCommand;
+let HeadObjectCommand;
+let ListObjectsV2Command;
+let DeleteObjectsCommand;
+let getSignedUrl;
+
+let s3Enabled = STORAGE_PROVIDER === 's3'
   && STORAGE_BUCKET;
+
+if (s3Enabled) {
+  try {
+    ({
+      S3Client,
+      PutObjectCommand,
+      GetObjectCommand,
+      HeadObjectCommand,
+      ListObjectsV2Command,
+      DeleteObjectsCommand,
+    } = require('@aws-sdk/client-s3'));
+    ({ getSignedUrl } = require('@aws-sdk/s3-request-presigner'));
+  } catch (error) {
+    // Keep API booting even when S3 deps are not installed yet.
+    s3Enabled = false;
+    console.warn(`[storage] S3 SDK unavailable, falling back to local storage: ${error.message}`);
+  }
+}
 
 const hasStaticCredentials = !!(STORAGE_ACCESS_KEY_ID && STORAGE_SECRET_ACCESS_KEY);
 
