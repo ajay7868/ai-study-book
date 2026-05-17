@@ -1,0 +1,130 @@
+const request = require('supertest');
+const app = require('../src/app');
+const {
+  connectDB,
+  disconnectDB,
+  clearDB,
+  seedUser,
+  seedCategory,
+} = require('./setup');
+
+const Book = require('../src/models/Book');
+const Bookmark = require('../src/models/Bookmark');
+const Highlight = require('../src/models/Highlight');
+const Note = require('../src/models/Note');
+const ReadingProgress = require('../src/models/ReadingProgress');
+
+jest.setTimeout(30000);
+
+let token;
+let user;
+let book;
+
+beforeAll(async () => {
+  await connectDB();
+});
+
+beforeEach(async () => {
+  await clearDB();
+
+  const seededUser = await seedUser('+919777777777');
+  user = seededUser.user;
+  token = seededUser.token;
+
+  const category = await seedCategory('Exam Prep');
+  book = await Book.create({
+    title: 'Exam Ready Physics',
+    author: 'Pathshala Team',
+    description: 'A student test book',
+    category: category._id,
+    pdfFile: '/tmp/exam-ready-physics.pdf',
+    totalPages: 100,
+    previewPages: 5,
+    isFree: true,
+    price: 0,
+    isPublished: true,
+    coverImage: 'covers/physics.jpg',
+  });
+});
+
+afterAll(async () => {
+  await disconnectDB();
+});
+
+describe('Student Dashboard API', () => {
+  it('GET /api/dashboard/student rejects unauthenticated requests', async () => {
+    const res = await request(app).get('/api/dashboard/student');
+
+    expect(res.statusCode).toBe(401);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('GET /api/dashboard/student returns an empty dashboard for a new student', async () => {
+    const res = await request(app)
+      .get('/api/dashboard/student')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.summary.booksInProgress).toBe(0);
+    expect(res.body.data.summary.completedBooks).toBe(0);
+    expect(res.body.data.summary.savedArtifacts).toBe(0);
+    expect(res.body.data.continueReading).toEqual([]);
+    expect(res.body.data.nextAction.type).toBe('browse');
+    expect(res.body.data.nextAction.href).toBe('/books');
+  });
+
+  it('GET /api/dashboard/student summarizes progress and study artifacts', async () => {
+    await ReadingProgress.create({
+      user: user._id,
+      book: book._id,
+      lastPageRead: 25,
+      totalPagesRead: 25,
+      isCompleted: false,
+      lastReadAt: new Date('2026-05-17T08:00:00.000Z'),
+    });
+
+    await Bookmark.create({
+      user: user._id,
+      book: book._id,
+      pageNumber: 25,
+      label: 'Important derivation',
+    });
+
+    await Note.create({
+      user: user._id,
+      book: book._id,
+      pageNumber: 25,
+      content: 'Revise this before the exam.',
+    });
+
+    await Highlight.create({
+      user: user._id,
+      book: book._id,
+      pageNumber: 24,
+      region: { x: 10, y: 10, width: 100, height: 30 },
+      color: 'yellow',
+    });
+
+    const res = await request(app)
+      .get('/api/dashboard/student')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.summary.booksInProgress).toBe(1);
+    expect(res.body.data.summary.completedBooks).toBe(0);
+    expect(res.body.data.summary.pagesRead).toBe(25);
+    expect(res.body.data.summary.savedArtifacts).toBe(3);
+    expect(res.body.data.continueReading).toHaveLength(1);
+    expect(res.body.data.continueReading[0]).toMatchObject({
+      title: 'Exam Ready Physics',
+      author: 'Pathshala Team',
+      lastPageRead: 25,
+      totalPages: 100,
+      progress: 25,
+      readHref: `/read/${book.slug}`,
+    });
+    expect(res.body.data.nextAction.type).toBe('continue-reading');
+    expect(res.body.data.nextAction.href).toBe(`/read/${book.slug}`);
+  });
+});
