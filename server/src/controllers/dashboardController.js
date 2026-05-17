@@ -14,8 +14,8 @@ const toPercent = (lastPageRead, totalPages) => {
 
 const toObjectId = (id) => new mongoose.Types.ObjectId(id.toString());
 
-const eligibleActiveProgressStages = (userId) => [
-  { $match: { user: toObjectId(userId), isCompleted: false } },
+const eligibleUserBookStages = (userId, filters = {}) => [
+  { $match: { user: toObjectId(userId), ...filters } },
   {
     $lookup: {
       from: 'books',
@@ -61,6 +61,11 @@ const eligibleActiveProgressStages = (userId) => [
   },
 ];
 
+const countEligibleUserBookRecords = (Model, userId, filters = {}) => Model.aggregate([
+  ...eligibleUserBookStages(userId, filters),
+  { $count: 'count' },
+]);
+
 const serializeProgress = (progress) => {
   const book = progress.book;
   const slugOrId = book.slug || book._id.toString();
@@ -88,13 +93,21 @@ const serializeProgress = (progress) => {
 const getStudentDashboard = asyncHandler(async (req, res) => {
   const userId = req.user.id;
 
-  const eligibleStages = eligibleActiveProgressStages(userId);
+  const eligibleActiveProgressStages = eligibleUserBookStages(userId, { isCompleted: false });
 
-  const [user, summaryStats, continueReadingProgress, completedBooks, bookmarkCount, noteCount, highlightCount] =
+  const [
+    user,
+    summaryStats,
+    continueReadingProgress,
+    completedBookStats,
+    bookmarkStats,
+    noteStats,
+    highlightStats,
+  ] =
     await Promise.all([
       User.findById(userId).select('name phone readingStreak'),
       ReadingProgress.aggregate([
-        ...eligibleStages,
+        ...eligibleActiveProgressStages,
         {
           $group: {
             _id: null,
@@ -104,7 +117,7 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
         },
       ]),
       ReadingProgress.aggregate([
-        ...eligibleStages,
+        ...eligibleActiveProgressStages,
         { $sort: { lastReadAt: -1 } },
         { $limit: 4 },
         {
@@ -136,14 +149,18 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
           },
         },
       ]),
-      ReadingProgress.countDocuments({ user: userId, isCompleted: true }),
-      Bookmark.countDocuments({ user: userId }),
-      Note.countDocuments({ user: userId }),
-      Highlight.countDocuments({ user: userId }),
+      countEligibleUserBookRecords(ReadingProgress, userId, { isCompleted: true }),
+      countEligibleUserBookRecords(Bookmark, userId),
+      countEligibleUserBookRecords(Note, userId),
+      countEligibleUserBookRecords(Highlight, userId),
     ]);
 
   const summary = summaryStats[0] || { booksInProgress: 0, pagesRead: 0 };
   const continueReading = continueReadingProgress.map(serializeProgress);
+  const completedBooks = completedBookStats[0]?.count || 0;
+  const bookmarkCount = bookmarkStats[0]?.count || 0;
+  const noteCount = noteStats[0]?.count || 0;
+  const highlightCount = highlightStats[0]?.count || 0;
   const savedArtifacts = bookmarkCount + noteCount + highlightCount;
   const firstBook = continueReading[0];
 

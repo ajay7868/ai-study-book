@@ -252,4 +252,62 @@ describe('Student Dashboard API', () => {
     expect(res.body.data.nextAction.type).toBe('browse');
     expect(res.body.data.nextAction.href).toBe('/books');
   });
+
+  it('GET /api/dashboard/student excludes private completed books and artifacts after membership is removed', async () => {
+    const { vendor: university } = await seedUniversity();
+    const invite = await seedInviteCode(university._id);
+    const privateBook = await seedPrivateBook(university._id, category._id);
+
+    const joinRes = await request(app)
+      .post('/api/university-access/join')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: invite.code });
+
+    expect(joinRes.statusCode).toBe(200);
+
+    await ReadingProgress.create({
+      user: user._id,
+      book: privateBook._id,
+      lastPageRead: 10,
+      totalPagesRead: 10,
+      isCompleted: true,
+      lastReadAt: new Date('2026-05-17T09:00:00.000Z'),
+    });
+
+    await Bookmark.create({
+      user: user._id,
+      book: privateBook._id,
+      pageNumber: 4,
+      label: 'Private bookmark',
+    });
+
+    await Note.create({
+      user: user._id,
+      book: privateBook._id,
+      pageNumber: 5,
+      content: 'Private note',
+    });
+
+    await Highlight.create({
+      user: user._id,
+      book: privateBook._id,
+      pageNumber: 6,
+      region: { x: 12, y: 12, width: 120, height: 40 },
+      color: 'yellow',
+    });
+
+    const leaveRes = await request(app)
+      .delete(`/api/university-access/${university._id}/leave`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(leaveRes.statusCode).toBe(200);
+
+    const res = await request(app)
+      .get('/api/dashboard/student')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.summary.completedBooks).toBe(0);
+    expect(res.body.data.summary.savedArtifacts).toBe(0);
+  });
 });
