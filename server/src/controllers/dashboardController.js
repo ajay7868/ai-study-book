@@ -38,7 +38,7 @@ const serializeProgress = (progress) => {
 const getStudentDashboard = asyncHandler(async (req, res) => {
   const userId = req.user.id;
 
-  const [user, progressList, completedBooks, bookmarkCount, noteCount, highlightCount] =
+  const [user, activeProgressList, completedBooks, bookmarkCount, noteCount, highlightCount] =
     await Promise.all([
       User.findById(userId).select('name phone readingStreak'),
       ReadingProgress.find({ user: userId, isCompleted: false })
@@ -47,20 +47,19 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
           select: 'title author slug coverImage totalPages category isFree price isPublished',
           populate: { path: 'category', select: 'name slug' },
         })
-        .sort({ lastReadAt: -1 })
-        .limit(4),
+        .sort({ lastReadAt: -1 }),
       ReadingProgress.countDocuments({ user: userId, isCompleted: true }),
       Bookmark.countDocuments({ user: userId }),
       Note.countDocuments({ user: userId }),
       Highlight.countDocuments({ user: userId }),
     ]);
 
-  const activeProgress = progressList.filter((progress) => (
+  const eligibleProgress = activeProgressList.filter((progress) => (
     progress.book && progress.book.isPublished !== false
   ));
 
-  const continueReading = activeProgress.map(serializeProgress);
-  const pagesRead = continueReading.reduce((sum, item) => sum + (item.totalPagesRead || 0), 0);
+  const continueReading = eligibleProgress.slice(0, 4).map(serializeProgress);
+  const pagesRead = eligibleProgress.reduce((sum, item) => sum + (item.totalPagesRead || 0), 0);
   const savedArtifacts = bookmarkCount + noteCount + highlightCount;
   const firstBook = continueReading[0];
 
@@ -85,7 +84,7 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
         phone: user?.phone || '',
       },
       summary: {
-        booksInProgress: continueReading.length,
+        booksInProgress: eligibleProgress.length,
         completedBooks,
         pagesRead,
         savedArtifacts,

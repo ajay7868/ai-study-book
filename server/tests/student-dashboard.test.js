@@ -18,6 +18,7 @@ jest.setTimeout(30000);
 
 let token;
 let user;
+let category;
 let book;
 
 beforeAll(async () => {
@@ -31,7 +32,7 @@ beforeEach(async () => {
   user = seededUser.user;
   token = seededUser.token;
 
-  const category = await seedCategory('Exam Prep');
+  category = await seedCategory('Exam Prep');
   book = await Book.create({
     title: 'Exam Ready Physics',
     author: 'Pathshala Team',
@@ -45,6 +46,20 @@ beforeEach(async () => {
     isPublished: true,
     coverImage: 'covers/physics.jpg',
   });
+});
+
+const createBook = (overrides = {}) => Book.create({
+  title: overrides.title || 'Exam Ready Physics',
+  author: overrides.author || 'Pathshala Team',
+  description: 'A student test book',
+  category: category._id,
+  pdfFile: overrides.pdfFile || `/tmp/${overrides.title || 'exam-ready-physics'}.pdf`,
+  totalPages: overrides.totalPages || 100,
+  previewPages: 5,
+  isFree: true,
+  price: 0,
+  isPublished: overrides.isPublished !== undefined ? overrides.isPublished : true,
+  coverImage: 'covers/physics.jpg',
 });
 
 afterAll(async () => {
@@ -124,6 +139,74 @@ describe('Student Dashboard API', () => {
       progress: 25,
       readHref: `/read/${book.slug}`,
     });
+    expect(res.body.data.nextAction.type).toBe('continue-reading');
+    expect(res.body.data.nextAction.href).toBe(`/read/${book.slug}`);
+  });
+
+  it('GET /api/dashboard/student summarizes all active books while limiting continue reading cards', async () => {
+    const books = [
+      book,
+      await createBook({ title: 'Chemistry Practice' }),
+      await createBook({ title: 'Maths Practice' }),
+      await createBook({ title: 'Biology Practice' }),
+      await createBook({ title: 'History Practice' }),
+    ];
+
+    await Promise.all(books.map((activeBook, index) => ReadingProgress.create({
+      user: user._id,
+      book: activeBook._id,
+      lastPageRead: 10 * (index + 1),
+      totalPagesRead: 10 * (index + 1),
+      isCompleted: false,
+      lastReadAt: new Date(`2026-05-17T0${index + 1}:00:00.000Z`),
+    })));
+
+    const res = await request(app)
+      .get('/api/dashboard/student')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.summary.booksInProgress).toBe(5);
+    expect(res.body.data.summary.pagesRead).toBe(150);
+    expect(res.body.data.continueReading).toHaveLength(4);
+  });
+
+  it('GET /api/dashboard/student skips unavailable recent progress before choosing continue reading cards', async () => {
+    const recentUnavailableBooks = await Promise.all([
+      createBook({ title: 'Unpublished Physics 1', isPublished: false }),
+      createBook({ title: 'Unpublished Physics 2', isPublished: false }),
+      createBook({ title: 'Deleted Physics 1' }),
+      createBook({ title: 'Deleted Physics 2' }),
+    ]);
+    await Book.deleteMany({ _id: { $in: recentUnavailableBooks.slice(2).map((item) => item._id) } });
+
+    await Promise.all(recentUnavailableBooks.map((unavailableBook, index) => ReadingProgress.create({
+      user: user._id,
+      book: unavailableBook._id,
+      lastPageRead: 5,
+      totalPagesRead: 5,
+      isCompleted: false,
+      lastReadAt: new Date(`2026-05-17T1${index}:00:00.000Z`),
+    })));
+
+    await ReadingProgress.create({
+      user: user._id,
+      book: book._id,
+      lastPageRead: 33,
+      totalPagesRead: 33,
+      isCompleted: false,
+      lastReadAt: new Date('2026-05-16T08:00:00.000Z'),
+    });
+
+    const res = await request(app)
+      .get('/api/dashboard/student')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.summary.booksInProgress).toBe(1);
+    expect(res.body.data.summary.pagesRead).toBe(33);
+    expect(res.body.data.continueReading).toHaveLength(1);
+    expect(res.body.data.continueReading[0].title).toBe('Exam Ready Physics');
     expect(res.body.data.nextAction.type).toBe('continue-reading');
     expect(res.body.data.nextAction.href).toBe(`/read/${book.slug}`);
   });
