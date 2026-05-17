@@ -15,6 +15,7 @@ dist/
 server/logs/
 server/uploads/
 .superpowers/
+.worktrees/
 
 # OS / editor
 .DS_Store
