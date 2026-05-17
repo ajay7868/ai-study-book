@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom';
 import App from './App';
 import HomePage from './pages/HomePage';
+import StudentDashboardPage from './pages/StudentDashboardPage';
 import LoginPage from './pages/LoginPage';
 import BookBrowsePage from './pages/BookBrowsePage';
 import BookDetailPage from './pages/BookDetailPage';
@@ -76,6 +77,10 @@ const router = createBrowserRouter([
     element: <App />,
     children: [
       { index: true, element: <HomePage /> },
+      {
+        path: 'dashboard',
+        element: <ProtectedRoute><StudentDashboardPage /></ProtectedRoute>,
+      },
       { path: 'login', element: <LoginPage /> },
       { path: 'books', element: <BookBrowsePage /> },
       { path: 'books/:slug', element: <BookDetailPage /> },
