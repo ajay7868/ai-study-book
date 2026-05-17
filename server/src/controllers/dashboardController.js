@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Bookmark = require('../models/Bookmark');
 const Highlight = require('../models/Highlight');
 const Note = require('../models/Note');
@@ -10,6 +11,22 @@ const toPercent = (lastPageRead, totalPages) => {
   if (!totalPages || totalPages < 1) return 0;
   return Math.min(100, Math.round((lastPageRead / totalPages) * 100));
 };
+
+const toObjectId = (id) => new mongoose.Types.ObjectId(id.toString());
+
+const eligibleActiveProgressStages = (userId) => [
+  { $match: { user: toObjectId(userId), isCompleted: false } },
+  {
+    $lookup: {
+      from: 'books',
+      localField: 'book',
+      foreignField: '_id',
+      as: 'book',
+    },
+  },
+  { $unwind: '$book' },
+  { $match: { 'book.isPublished': { $ne: false } } },
+];
 
 const serializeProgress = (progress) => {
   const book = progress.book;
@@ -38,28 +55,61 @@ const serializeProgress = (progress) => {
 const getStudentDashboard = asyncHandler(async (req, res) => {
   const userId = req.user.id;
 
-  const [user, activeProgressList, completedBooks, bookmarkCount, noteCount, highlightCount] =
+  const eligibleStages = eligibleActiveProgressStages(userId);
+
+  const [user, summaryStats, continueReadingProgress, completedBooks, bookmarkCount, noteCount, highlightCount] =
     await Promise.all([
       User.findById(userId).select('name phone readingStreak'),
-      ReadingProgress.find({ user: userId, isCompleted: false })
-        .populate({
-          path: 'book',
-          select: 'title author slug coverImage totalPages category isFree price isPublished',
-          populate: { path: 'category', select: 'name slug' },
-        })
-        .sort({ lastReadAt: -1 }),
+      ReadingProgress.aggregate([
+        ...eligibleStages,
+        {
+          $group: {
+            _id: null,
+            booksInProgress: { $sum: 1 },
+            pagesRead: { $sum: { $ifNull: ['$totalPagesRead', 0] } },
+          },
+        },
+      ]),
+      ReadingProgress.aggregate([
+        ...eligibleStages,
+        { $sort: { lastReadAt: -1 } },
+        { $limit: 4 },
+        {
+          $lookup: {
+            from: 'categories',
+            localField: 'book.category',
+            foreignField: '_id',
+            as: 'categoryDoc',
+          },
+        },
+        { $unwind: { path: '$categoryDoc', preserveNullAndEmptyArrays: true } },
+        {
+          $set: {
+            'book.category': '$categoryDoc',
+          },
+        },
+        {
+          $project: {
+            categoryDoc: 0,
+            'book.description': 0,
+            'book.pdfFile': 0,
+            'book.pdfStorageKey': 0,
+            'book.previewPages': 0,
+            'book.averageRating': 0,
+            'book.totalReviews': 0,
+            'book.createdAt': 0,
+            'book.updatedAt': 0,
+          },
+        },
+      ]),
       ReadingProgress.countDocuments({ user: userId, isCompleted: true }),
       Bookmark.countDocuments({ user: userId }),
       Note.countDocuments({ user: userId }),
       Highlight.countDocuments({ user: userId }),
     ]);
 
-  const eligibleProgress = activeProgressList.filter((progress) => (
-    progress.book && progress.book.isPublished !== false
-  ));
-
-  const continueReading = eligibleProgress.slice(0, 4).map(serializeProgress);
-  const pagesRead = eligibleProgress.reduce((sum, item) => sum + (item.totalPagesRead || 0), 0);
+  const summary = summaryStats[0] || { booksInProgress: 0, pagesRead: 0 };
+  const continueReading = continueReadingProgress.map(serializeProgress);
   const savedArtifacts = bookmarkCount + noteCount + highlightCount;
   const firstBook = continueReading[0];
 
@@ -84,9 +134,9 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
         phone: user?.phone || '',
       },
       summary: {
-        booksInProgress: eligibleProgress.length,
+        booksInProgress: summary.booksInProgress,
         completedBooks,
-        pagesRead,
+        pagesRead: summary.pagesRead,
         savedArtifacts,
         currentStreak: user?.readingStreak?.current || 0,
         longestStreak: user?.readingStreak?.longest || 0,
