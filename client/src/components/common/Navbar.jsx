@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
   FiHeart, FiUser, FiLogOut, FiShoppingBag, FiMenu, FiX,
-  FiBook, FiDollarSign, FiGift, FiList, FiGrid,
+  FiBook, FiDollarSign, FiGift, FiList, FiGrid, FiTarget,
 } from 'react-icons/fi';
 import Logo from './Logo';
 import NotificationBell from './NotificationBell';
@@ -63,6 +63,12 @@ const Navbar = () => {
 
             {isAuthenticated && (
               <>
+                <Link
+                  to="/dashboard"
+                  className="px-3 py-2 text-sm font-medium text-gray-700 hover:text-indigo-600 rounded-md hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                >
+                  Dashboard
+                </Link>
                 <NotificationBell />
                 <Link to="/favorites" className="p-2 text-gray-600 hover:text-red-500 rounded-md hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2" aria-label="Favorites" title="Favorites">
                   <FiHeart className="text-lg" aria-hidden="true" />
@@ -122,6 +128,14 @@ const Navbar = () => {
             {isAuthenticated && (
               <>
                 <div className="border-t border-gray-100 my-2" />
+                <MobileLink
+                  to="/dashboard"
+                  icon={FiTarget}
+                  isActive={location.pathname === '/dashboard'}
+                  onNavigate={closeMobile}
+                >
+                  Study Dashboard
+                </MobileLink>
                 <MobileLink to="/favorites" icon={FiHeart} isActive={location.pathname === '/favorites'} onNavigate={closeMobile}>Favorites</MobileLink>
                 <MobileLink to="/wishlist" icon={FiList} isActive={location.pathname === '/wishlist'} onNavigate={closeMobile}>Wishlist</MobileLink>
                 <MobileLink to="/purchases" icon={FiShoppingBag} isActive={location.pathname === '/purchases'} onNavigate={closeMobile}>Purchases</MobileLink>
