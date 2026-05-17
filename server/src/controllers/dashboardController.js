@@ -26,6 +26,39 @@ const eligibleActiveProgressStages = (userId) => [
   },
   { $unwind: '$book' },
   { $match: { 'book.isPublished': { $ne: false } } },
+  {
+    $lookup: {
+      from: 'useruniversities',
+      let: {
+        universityId: '$book.university',
+        progressUserId: '$user',
+      },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [
+                { $eq: ['$user', '$$progressUserId'] },
+                { $eq: ['$university', '$$universityId'] },
+              ],
+            },
+          },
+        },
+        { $limit: 1 },
+      ],
+      as: 'universityMembership',
+    },
+  },
+  {
+    $match: {
+      $or: [
+        { 'book.visibility': { $ne: 'private' } },
+        { 'book.university': { $exists: false } },
+        { 'book.university': null },
+        { 'universityMembership.0': { $exists: true } },
+      ],
+    },
+  },
 ];
 
 const serializeProgress = (progress) => {
@@ -90,6 +123,7 @@ const getStudentDashboard = asyncHandler(async (req, res) => {
         },
         {
           $project: {
+            universityMembership: 0,
             categoryDoc: 0,
             'book.description': 0,
             'book.pdfFile': 0,

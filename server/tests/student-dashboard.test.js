@@ -6,6 +6,9 @@ const {
   clearDB,
   seedUser,
   seedCategory,
+  seedUniversity,
+  seedInviteCode,
+  seedPrivateBook,
 } = require('./setup');
 
 const Book = require('../src/models/Book');
@@ -209,5 +212,44 @@ describe('Student Dashboard API', () => {
     expect(res.body.data.continueReading[0].title).toBe('Exam Ready Physics');
     expect(res.body.data.nextAction.type).toBe('continue-reading');
     expect(res.body.data.nextAction.href).toBe(`/read/${book.slug}`);
+  });
+
+  it('GET /api/dashboard/student excludes private university progress after membership is removed', async () => {
+    const { vendor: university } = await seedUniversity();
+    const invite = await seedInviteCode(university._id);
+    const privateBook = await seedPrivateBook(university._id, category._id);
+
+    const joinRes = await request(app)
+      .post('/api/university-access/join')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ code: invite.code });
+
+    expect(joinRes.statusCode).toBe(200);
+
+    await ReadingProgress.create({
+      user: user._id,
+      book: privateBook._id,
+      lastPageRead: 7,
+      totalPagesRead: 7,
+      isCompleted: false,
+      lastReadAt: new Date('2026-05-17T09:00:00.000Z'),
+    });
+
+    const leaveRes = await request(app)
+      .delete(`/api/university-access/${university._id}/leave`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(leaveRes.statusCode).toBe(200);
+
+    const res = await request(app)
+      .get('/api/dashboard/student')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.summary.booksInProgress).toBe(0);
+    expect(res.body.data.summary.pagesRead).toBe(0);
+    expect(res.body.data.continueReading).toEqual([]);
+    expect(res.body.data.nextAction.type).toBe('browse');
+    expect(res.body.data.nextAction.href).toBe('/books');
   });
 });
