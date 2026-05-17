@@ -7,3 +7,9 @@ export const getUsers = (params) => api.get('/admin/users', { params });
 export const getUserById = (id) => api.get(`/admin/users/${id}`);
 
 export const getAdminOrders = (params) => api.get('/admin/orders', { params });
+
+export const getAdminQA = (params) => api.get('/admin/qa', { params });
+
+export const answerAdminQA = (qaId, answer) => api.put(`/admin/qa/${qaId}/answer`, { answer });
+
+export const addAdminQAReply = (qaId, content) => api.post(`/admin/qa/${qaId}/reply`, { content });

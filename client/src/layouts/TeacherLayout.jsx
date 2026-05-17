@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { FiGrid, FiBook, FiBarChart2, FiUser, FiLogOut, FiMenu, FiX } from 'react-icons/fi';
+import { FiGrid, FiBook, FiBarChart2, FiUser, FiLogOut, FiMenu, FiX, FiMessageCircle } from 'react-icons/fi';
 import Logo from '../components/common/Logo';
 
 const links = [
   { to: '/teacher', icon: FiGrid, label: 'Dashboard', end: true },
   { to: '/teacher/books', icon: FiBook, label: 'My Books' },
   { to: '/teacher/analytics', icon: FiBarChart2, label: 'Analytics' },
+  { to: '/teacher/qa', icon: FiMessageCircle, label: 'Student Q&A' },
   { to: '/teacher/profile', icon: FiUser, label: 'Profile' },
 ];
 

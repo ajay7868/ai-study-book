@@ -1,12 +1,13 @@
 import { useState, useMemo } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { FiGrid, FiBook, FiUser, FiBarChart2, FiTag, FiLogOut, FiMenu, FiX, FiLayers, FiUsers, FiKey } from 'react-icons/fi';
+import { FiGrid, FiBook, FiUser, FiBarChart2, FiTag, FiLogOut, FiMenu, FiX, FiLayers, FiUsers, FiKey, FiMessageCircle } from 'react-icons/fi';
 import Logo from '../components/common/Logo';
 
 const vendorLinks = [
   { to: '/vendor', icon: FiGrid, label: 'Dashboard', end: true },
   { to: '/vendor/books', icon: FiBook, label: 'My Books' },
   { to: '/vendor/analytics', icon: FiBarChart2, label: 'Analytics' },
+  { to: '/vendor/qa', icon: FiMessageCircle, label: 'Reader Q&A' },
   { to: '/vendor/promotions', icon: FiTag, label: 'Promotions' },
   { to: '/vendor/profile', icon: FiUser, label: 'Profile' },
 ];
@@ -16,6 +17,7 @@ const universityLinks = [
   { to: '/vendor/curriculum', icon: FiLayers, label: 'Curriculum' },
   { to: '/vendor/teachers', icon: FiUsers, label: 'Teachers' },
   { to: '/vendor/books', icon: FiBook, label: 'Books' },
+  { to: '/vendor/qa', icon: FiMessageCircle, label: 'Q&A Inbox' },
   { to: '/vendor/invite-codes', icon: FiKey, label: 'Student Access' },
   { to: '/vendor/analytics', icon: FiBarChart2, label: 'Analytics' },
   { to: '/vendor/promotions', icon: FiTag, label: 'Promotions' },

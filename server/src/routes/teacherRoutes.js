@@ -7,6 +7,7 @@ const {
   getReadsAnalytics, getOverviewAnalytics,
   getUniversityStreams, getSemesters, getCourses,
 } = require('../controllers/teacherController');
+const { getTeacherQA, answerQuestion, addReply } = require('../controllers/authorQAController');
 const { teacherAuth } = require('../middleware/teacherMiddleware');
 const { bookUpload, validateFileContent } = require('../middleware/uploadMiddleware');
 const { authLimiter } = require('../middleware/rateLimiter');
@@ -30,6 +31,11 @@ router.put('/books/:id/visibility', teacherAuth, validateObjectId('id'), setBook
 // Analytics
 router.get('/analytics/reads', teacherAuth, getReadsAnalytics);
 router.get('/analytics/overview', teacherAuth, getOverviewAnalytics);
+
+// Teacher Q&A inbox
+router.get('/qa', teacherAuth, getTeacherQA);
+router.put('/qa/:qaId/answer', teacherAuth, validateObjectId('qaId'), answerQuestion);
+router.post('/qa/:qaId/reply', teacherAuth, validateObjectId('qaId'), addReply);
 
 // Curriculum (read-only)
 router.get('/streams', teacherAuth, getUniversityStreams);

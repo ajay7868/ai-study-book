@@ -7,6 +7,7 @@ const {
   getAdminOrders,
   getAdminBooks,
 } = require('../controllers/adminController');
+const { getAdminQA, answerQuestion, addReply } = require('../controllers/authorQAController');
 const {
   getAdminReviews,
   moderateReview,
@@ -28,6 +29,7 @@ const {
 } = require('../controllers/adminVendorController');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { adminMiddleware } = require('../middleware/adminMiddleware');
+const { validateObjectId } = require('../middleware/validate');
 
 router.use(authMiddleware, adminMiddleware);
 
@@ -36,6 +38,9 @@ router.get('/books', getAdminBooks);
 router.get('/users', getUsers);
 router.get('/users/:id', getUserById);
 router.get('/orders', getAdminOrders);
+router.get('/qa', getAdminQA);
+router.put('/qa/:qaId/answer', validateObjectId('qaId'), answerQuestion);
+router.post('/qa/:qaId/reply', validateObjectId('qaId'), addReply);
 router.get('/reviews', getAdminReviews);
 router.put('/reviews/:id', moderateReview);
 router.delete('/reviews/:id', adminDeleteReview);

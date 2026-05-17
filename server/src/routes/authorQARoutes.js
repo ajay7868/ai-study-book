@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { getBookQA, askQuestion, answerQuestion, addReply, upvoteQuestion } = require('../controllers/authorQAController');
+const { getBookQA, askQuestion, addReply, upvoteQuestion } = require('../controllers/authorQAController');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { writeLimiter } = require('../middleware/rateLimiter');
 const { validateObjectId } = require('../middleware/validate');

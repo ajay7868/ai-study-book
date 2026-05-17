@@ -7,11 +7,12 @@ const {
   getDashboard, getPayouts,
   getReadsAnalytics, getDropoffAnalytics, getRevenueAnalytics,
 } = require('../controllers/vendorController');
-const { getVendorPendingQA, answerQuestion } = require('../controllers/authorQAController');
+const { getVendorQA, answerQuestion, addReply } = require('../controllers/authorQAController');
 const { getVendorPromotions, createPromotion, updatePromotion, deletePromotion } = require('../controllers/promotionController');
 const { vendorAuth } = require('../middleware/vendorMiddleware');
 const { bookUpload, validateFileContent } = require('../middleware/uploadMiddleware');
 const { authLimiter, otpLimiter } = require('../middleware/rateLimiter');
+const { validateObjectId } = require('../middleware/validate');
 
 // Public - Email login
 router.post('/register', authLimiter, register);
@@ -34,8 +35,9 @@ router.put('/books/:id', vendorAuth, bookUpload, validateFileContent, updateMyBo
 router.delete('/books/:id', vendorAuth, deleteMyBook);
 
 // Vendor Q&A
-router.get('/qa', vendorAuth, getVendorPendingQA);
-router.put('/qa/:qaId/answer', vendorAuth, answerQuestion);
+router.get('/qa', vendorAuth, getVendorQA);
+router.put('/qa/:qaId/answer', vendorAuth, validateObjectId('qaId'), answerQuestion);
+router.post('/qa/:qaId/reply', vendorAuth, validateObjectId('qaId'), addReply);
 
 // Vendor analytics
 router.get('/analytics/reads', vendorAuth, getReadsAnalytics);

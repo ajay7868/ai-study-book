@@ -48,7 +48,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [showImmersiveControls, setShowImmersiveControls] = useState(true);
   const [readerDpr, setReaderDpr] = useState(() => getClampedReaderDpr());
-  const { getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
+  const { prefs, getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
   const tts = useTts();
   const pageCache = useRef(new Map());
   /** Bumps on each loadPage start so overlapping async (e.g. React Strict Mode double effects) cannot revoke the active blob mid-decode. */
@@ -418,6 +418,130 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     setShowImmersiveControls((prev) => !prev);
   };
 
+  const primaryActions = useMemo(() => {
+    if (!isAuthenticated) return [];
+    return [
+      {
+        id: 'search',
+        icon: FiSearch,
+        active: searchOpen,
+        label: 'Search',
+        tone: 'cyan',
+        onClick: () => {
+          setSearchOpen(!searchOpen);
+          setSidebarOpen(false);
+          setAiPanelOpen(false);
+        },
+      },
+      {
+        id: 'ai',
+        icon: FiCpu,
+        active: aiPanelOpen,
+        label: 'AI',
+        tone: 'purple',
+        onClick: () => {
+          setAiPanelOpen(!aiPanelOpen);
+          setSidebarOpen(false);
+        },
+      },
+      {
+        id: 'notes',
+        icon: FiBookmark,
+        active: sidebarOpen,
+        label: 'Notes',
+        tone: 'indigo',
+        onClick: () => {
+          setSidebarOpen(!sidebarOpen);
+          setAiPanelOpen(false);
+        },
+      },
+      {
+        id: 'settings',
+        icon: FiSettings,
+        active: settingsOpen,
+        label: 'Settings',
+        tone: 'indigo',
+        onClick: () => {
+          setSettingsOpen(!settingsOpen);
+          setSidebarOpen(false);
+          setAiPanelOpen(false);
+        },
+      },
+    ];
+  }, [aiPanelOpen, isAuthenticated, searchOpen, settingsOpen, sidebarOpen]);
+
+  const secondaryActions = useMemo(() => {
+    if (!isAuthenticated) return [];
+    return [
+      {
+        id: 'highlight',
+        icon: FiEdit3,
+        active: highlightMode,
+        label: 'Highlight',
+        tone: 'yellow',
+        onClick: () => setHighlightMode(!highlightMode),
+      },
+      {
+        id: 'dictionary',
+        icon: FiBook,
+        active: dictionaryOpen,
+        label: 'Dictionary',
+        tone: 'green',
+        onClick: () => {
+          setDictionaryOpen(!dictionaryOpen);
+          setSidebarOpen(false);
+          setAiPanelOpen(false);
+        },
+      },
+      {
+        id: 'tts',
+        icon: FiVolume2,
+        active: ttsOpen,
+        label: 'TTS',
+        tone: 'green',
+        onClick: () => {
+          setTtsOpen(!ttsOpen);
+          setTextFollowOpen(!ttsOpen);
+        },
+      },
+    ];
+  }, [dictionaryOpen, highlightMode, isAuthenticated, ttsOpen]);
+
+  const secondaryContent = useMemo(() => {
+    if (!isAuthenticated) return null;
+    return (
+      <>
+        <OfflineDownloadButton bookId={bookId} />
+        {highlightMode && (
+          <div className="flex items-center gap-1 ml-1 pl-2 border-l border-gray-700">
+            {['yellow', 'green', 'blue', 'pink', 'orange'].map((c) => (
+              <button
+                key={c}
+                onClick={() => setHighlightColor(c)}
+                className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 transition-transform ${
+                  highlightColor === c ? 'border-white scale-110' : 'border-transparent'
+                }`}
+                style={{
+                  backgroundColor:
+                    c === 'yellow'
+                      ? '#facc15'
+                      : c === 'green'
+                        ? '#4ade80'
+                        : c === 'blue'
+                          ? '#60a5fa'
+                          : c === 'pink'
+                            ? '#f472b6'
+                            : '#fb923c',
+                }}
+                title={c}
+              />
+            ))}
+          </div>
+        )}
+      </>
+    );
+  }, [bookId, highlightColor, highlightMode, isAuthenticated]);
+
   return (
     <div
       ref={readerRootRef}
@@ -448,54 +572,10 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
           isRtl={isRtl}
           bookTitle={readerInfo?.title}
           bookAuthor={readerInfo?.author}
-          extraButtons={
-            isAuthenticated && (
-              <div className="flex items-center gap-0.5 flex-wrap">
-              {/* Offline download */}
-              <OfflineDownloadButton bookId={bookId} />
-
-              {/* Tool buttons - compact with labels on sm+ */}
-              {[
-                { icon: FiEdit3, active: highlightMode, label: 'Highlight', color: 'yellow', onClick: () => setHighlightMode(!highlightMode) },
-                  { icon: FiSearch, active: searchOpen, label: 'Search', color: 'cyan', onClick: () => { setSearchOpen(!searchOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
-                { icon: FiBook, active: dictionaryOpen, label: 'Dict', color: 'green', onClick: () => { setDictionaryOpen(!dictionaryOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
-                { icon: FiVolume2, active: ttsOpen, label: 'TTS', color: 'green', onClick: () => { setTtsOpen(!ttsOpen); setTextFollowOpen(!ttsOpen); } },
-                { icon: FiSettings, active: settingsOpen, label: 'Settings', color: 'indigo', onClick: () => { setSettingsOpen(!settingsOpen); setSidebarOpen(false); setAiPanelOpen(false); } },
-                { icon: FiCpu, active: aiPanelOpen, label: 'AI', color: 'purple', onClick: () => { setAiPanelOpen(!aiPanelOpen); setSidebarOpen(false); } },
-                { icon: FiBookmark, active: sidebarOpen, label: 'Notes', color: 'indigo', onClick: () => { setSidebarOpen(!sidebarOpen); setAiPanelOpen(false); } },
-              ].map(({ icon: Icon, active, label, color, onClick }) => (
-                <button
-                  key={label}
-                  onClick={onClick}
-                  className={`flex items-center gap-1 px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-lg text-xs sm:text-sm transition-colors min-h-[36px] sm:min-h-[40px] ${
-                    active ? `text-${color}-400 bg-gray-700/50` : 'text-gray-400 hover:text-white hover:bg-gray-700/30'
-                  }`}
-                  title={label}
-                >
-                  <Icon className="text-sm sm:text-base" />
-                  <span className="hidden lg:inline text-[10px]">{label}</span>
-                </button>
-              ))}
-
-              {/* Color picker - inline when highlight mode active */}
-              {highlightMode && (
-                <div className="flex items-center gap-1 ml-1 pl-2 border-l border-gray-700">
-                  {['yellow', 'green', 'blue', 'pink', 'orange'].map((c) => (
-                    <button
-                      key={c}
-                      onClick={() => setHighlightColor(c)}
-                      className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 transition-transform ${highlightColor === c ? 'border-white scale-110' : 'border-transparent'}`}
-                      style={{
-                        backgroundColor: c === 'yellow' ? '#facc15' : c === 'green' ? '#4ade80' : c === 'blue' ? '#60a5fa' : c === 'pink' ? '#f472b6' : '#fb923c',
-                      }}
-                      title={c}
-                    />
-                  ))}
-                </div>
-              )}
-              </div>
-            )
-          }
+          readerTheme={prefs?.readerTheme}
+          primaryActions={primaryActions}
+          secondaryActions={secondaryActions}
+          secondaryContent={secondaryContent}
         />
       </div>
 

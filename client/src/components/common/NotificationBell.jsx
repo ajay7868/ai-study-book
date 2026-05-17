@@ -8,6 +8,7 @@ const ICON_MAP = {
   subscription_expiring: '⏰', vendor_approved: '✅', vendor_rejected: '❌', vendor_suspended: '🚫',
   vendor_restored: '🔄', book_approved: '📗', book_rejected: '📕', book_restored: '🔄',
   new_sale: '💰', new_review: '⭐', payout_processed: '💳',
+  author_question_received: '❓', author_question_answered: '✅', author_question_replied: '💬', author_question_mentioned: '📣',
   new_vendor_registration: '🆕', new_book_pending: '📋', abuse_detected: '🛡️',
   system: '📢', welcome: '👋',
 };

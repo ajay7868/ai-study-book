@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { FiGrid, FiBook, FiTag, FiUsers, FiShoppingCart, FiStar, FiCreditCard, FiGift, FiMenu, FiX, FiBriefcase } from 'react-icons/fi';
+import { FiGrid, FiBook, FiTag, FiUsers, FiShoppingCart, FiStar, FiCreditCard, FiGift, FiMenu, FiX, FiBriefcase, FiMessageCircle } from 'react-icons/fi';
 
 const links = [
   { to: '/admin', icon: FiGrid, label: 'Dashboard', end: true },
@@ -9,6 +9,7 @@ const links = [
   { to: '/admin/vendors', icon: FiBriefcase, label: 'Vendors' },
   { to: '/admin/users', icon: FiUsers, label: 'Users' },
   { to: '/admin/orders', icon: FiShoppingCart, label: 'Orders' },
+  { to: '/admin/qa', icon: FiMessageCircle, label: 'Q&A' },
   { to: '/admin/reviews', icon: FiStar, label: 'Reviews' },
   { to: '/admin/subscription-plans', icon: FiCreditCard, label: 'Subscriptions' },
   { to: '/admin/coupons', icon: FiGift, label: 'Coupons' },

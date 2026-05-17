@@ -25,8 +25,13 @@ const authorQASchema = new mongoose.Schema(
     },
     answeredBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: 'Vendor',
+      refPath: 'answeredByModel',
       default: null,
+    },
+    answeredByModel: {
+      type: String,
+      enum: ['Vendor', 'Teacher', 'Admin'],
+      default: 'Vendor',
     },
     answeredAt: {
       type: Date,
@@ -44,6 +49,8 @@ const authorQASchema = new mongoose.Schema(
     replies: [{
       user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       vendor: { type: mongoose.Schema.Types.ObjectId, ref: 'Vendor' },
+      teacher: { type: mongoose.Schema.Types.ObjectId, ref: 'Teacher' },
+      admin: { type: mongoose.Schema.Types.ObjectId, ref: 'Admin' },
       content: {
         type: String,
         maxlength: [1000, 'Reply cannot exceed 1000 characters'],

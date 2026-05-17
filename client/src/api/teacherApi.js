@@ -19,6 +19,9 @@ export const setTeacherBookVisibility = (id, data) => api.put(`/teacher/books/${
 // Analytics
 export const getTeacherReadsAnalytics = () => api.get('/teacher/analytics/reads');
 export const getTeacherOverviewAnalytics = () => api.get('/teacher/analytics/overview');
+export const getTeacherQA = (params) => api.get('/teacher/qa', { params });
+export const answerTeacherQA = (qaId, answer) => api.put(`/teacher/qa/${qaId}/answer`, { answer });
+export const addTeacherQAReply = (qaId, content) => api.post(`/teacher/qa/${qaId}/reply`, { content });
 
 // Curriculum (read-only)
 export const getTeacherStreams = () => api.get('/teacher/streams');

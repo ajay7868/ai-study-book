@@ -63,6 +63,25 @@ const notifyNewSale = (vendorId, bookTitle, earning) =>
 const notifyNewReview = (vendorId, bookTitle, rating) =>
   notify(vendorId, 'Vendor', 'new_review', 'New Review', `"${bookTitle}" received a ${rating}-star review.`, '/vendor/books');
 
+const notifyNewAuthorQuestion = ({
+  recipientId,
+  recipientModel,
+  bookId,
+  bookTitle,
+  questionId,
+  question,
+  askedByName,
+}) =>
+  notify(
+    recipientId,
+    recipientModel,
+    'author_question_received',
+    'New Reader Question',
+    `${askedByName || 'A reader'} asked: "${String(question || '').slice(0, 100)}${String(question || '').length > 100 ? '...' : ''}"`,
+    recipientModel === 'Teacher' ? '/teacher/qa' : '/vendor/qa',
+    { bookId, questionId, bookTitle }
+  );
+
 // ============ ADMIN NOTIFICATIONS ============
 
 const notifyAdminNewVendor = (adminId, vendorName) =>
@@ -74,6 +93,65 @@ const notifyAdminNewBookPending = (adminId, bookTitle, vendorName) =>
 const notifyAdminAbuseDetected = (adminId, identifier) =>
   notify(adminId, 'Admin', 'abuse_detected', 'Abuse Detected', `User/IP ${identifier} has been blocked for rate limit violations.`, '/admin/blocked-users');
 
+const notifyQuestionAnswered = ({
+  userId,
+  bookId,
+  bookTitle,
+  questionId,
+  question,
+  responderName,
+  responderRole,
+}) =>
+  notify(
+    userId,
+    'User',
+    'author_question_answered',
+    'Your Question Was Answered',
+    `${responderRole === 'teacher' ? 'Teacher' : 'Author'} ${responderName || ''} answered: "${String(question || '').slice(0, 100)}${String(question || '').length > 100 ? '...' : ''}"`,
+    `/books/${bookId}`,
+    { bookId, questionId, bookTitle }
+  );
+
+const notifyQuestionThreadReply = ({
+  recipientId,
+  recipientModel,
+  bookId,
+  bookTitle,
+  questionId,
+  question,
+  actorName,
+  actorRole,
+}) =>
+  notify(
+    recipientId,
+    recipientModel,
+    'author_question_replied',
+    'New Q&A Reply',
+    `${actorRole === 'teacher' ? 'Teacher' : actorRole === 'vendor' ? 'Author' : actorName || 'Someone'} replied on "${String(question || '').slice(0, 90)}${String(question || '').length > 90 ? '...' : ''}"`,
+    recipientModel === 'User' ? `/books/${bookId}` : recipientModel === 'Teacher' ? '/teacher/qa' : '/vendor/qa',
+    { bookId, questionId, bookTitle }
+  );
+
+const notifyQuestionMention = ({
+  recipientId,
+  recipientModel,
+  bookId,
+  bookTitle,
+  questionId,
+  question,
+  actorName,
+  mentionLabel,
+}) =>
+  notify(
+    recipientId,
+    recipientModel,
+    'author_question_mentioned',
+    'You Were Mentioned in Q&A',
+    `${actorName || 'Someone'} mentioned ${mentionLabel || 'you'} on "${String(question || '').slice(0, 90)}${String(question || '').length > 90 ? '...' : ''}"`,
+    recipientModel === 'User' ? `/books/${bookId}` : recipientModel === 'Teacher' ? '/teacher/qa' : recipientModel === 'Admin' ? '/admin/qa' : '/vendor/qa',
+    { bookId, questionId, bookTitle }
+  );
+
 module.exports = {
   notify,
   // Student
@@ -82,6 +160,7 @@ module.exports = {
   // Vendor
   notifyVendorApprovedInApp, notifyVendorRejectedInApp, notifyVendorSuspendedInApp, notifyVendorRestoredInApp,
   notifyBookApprovedInApp, notifyBookRejectedInApp, notifyNewSale, notifyNewReview,
+  notifyNewAuthorQuestion, notifyQuestionAnswered, notifyQuestionThreadReply, notifyQuestionMention,
   // Admin
   notifyAdminNewVendor, notifyAdminNewBookPending, notifyAdminAbuseDetected,
 };

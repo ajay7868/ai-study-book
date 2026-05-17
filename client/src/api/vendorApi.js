@@ -20,6 +20,9 @@ export const deleteVendorBook = (id) => api.delete(`/vendor/books/${id}`);
 // Dashboard
 export const getVendorDashboard = () => api.get('/vendor/dashboard');
 export const getVendorPayouts = () => api.get('/vendor/payouts');
+export const getVendorQA = (params) => api.get('/vendor/qa', { params });
+export const answerVendorQA = (qaId, answer) => api.put(`/vendor/qa/${qaId}/answer`, { answer });
+export const addVendorQAReply = (qaId, content) => api.post(`/vendor/qa/${qaId}/reply`, { content });
 
 // Admin vendor management
 export const getAdminVendors = (params) => api.get('/admin/vendors', { params });

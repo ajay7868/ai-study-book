@@ -30,6 +30,7 @@ import AdminReviewsPage from './pages/admin/AdminReviewsPage';
 import AdminSubscriptionPlansPage from './pages/admin/AdminSubscriptionPlansPage';
 import AdminCouponsPage from './pages/admin/AdminCouponsPage';
 import AdminVendorsPage from './pages/admin/AdminVendorsPage';
+import AdminQAPage from './pages/admin/AdminQAPage';
 
 // Vendor
 import VendorLoginPage from './pages/vendor/VendorLoginPage';
@@ -40,6 +41,7 @@ import VendorUploadPage from './pages/vendor/VendorUploadPage';
 import VendorAnalyticsPage from './pages/vendor/VendorAnalyticsPage';
 import VendorPromotionsPage from './pages/vendor/VendorPromotionsPage';
 import VendorProfilePage from './pages/vendor/VendorProfilePage';
+import VendorQAPage from './pages/vendor/VendorQAPage';
 import VendorLayout from './layouts/VendorLayout';
 
 // University (under vendor)
@@ -55,6 +57,7 @@ import TeacherBooksPage from './pages/teacher/TeacherBooksPage';
 import TeacherUploadPage from './pages/teacher/TeacherUploadPage';
 import TeacherAnalyticsPage from './pages/teacher/TeacherAnalyticsPage';
 import TeacherProfilePage from './pages/teacher/TeacherProfilePage';
+import TeacherQAPage from './pages/teacher/TeacherQAPage';
 import TeacherLayout from './layouts/TeacherLayout';
 import TeacherRoute from './components/common/TeacherRoute';
 
@@ -127,6 +130,7 @@ const router = createBrowserRouter([
           { path: 'categories', element: <AdminCategoriesPage /> },
           { path: 'users', element: <AdminUsersPage /> },
           { path: 'orders', element: <AdminOrdersPage /> },
+          { path: 'qa', element: <AdminQAPage /> },
           { path: 'reviews', element: <AdminReviewsPage /> },
           { path: 'subscription-plans', element: <AdminSubscriptionPlansPage /> },
           { path: 'coupons', element: <AdminCouponsPage /> },
@@ -145,6 +149,7 @@ const router = createBrowserRouter([
           { path: 'books', element: <VendorBooksPage /> },
           { path: 'books/upload', element: <VendorUploadPage /> },
           { path: 'analytics', element: <VendorAnalyticsPage /> },
+          { path: 'qa', element: <VendorQAPage /> },
           { path: 'promotions', element: <VendorPromotionsPage /> },
           { path: 'profile', element: <VendorProfilePage /> },
           // University-specific pages (shown only for institution vendors)
@@ -166,6 +171,7 @@ const router = createBrowserRouter([
           { path: 'books', element: <TeacherBooksPage /> },
           { path: 'books/upload', element: <TeacherUploadPage /> },
           { path: 'analytics', element: <TeacherAnalyticsPage /> },
+          { path: 'qa', element: <TeacherQAPage /> },
           { path: 'profile', element: <TeacherProfilePage /> },
         ],
       },
