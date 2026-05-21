@@ -5,6 +5,8 @@ const asyncHandler = require('../utils/asyncHandler');
 const { findBookBySlugOrId } = require('../utils/findBook');
 const { assertCanAccessBookPage } = require('../utils/bookAccess');
 const { askAboutBook, summarizePage, generateQuiz, generateFlashcards, explainSimply, translateToHindi, defineWord } = require('../services/aiService');
+const AIQuizSession = require('../models/AIQuizSession');
+const { awardPoints } = require('../services/loyaltyService');
 
 // Attach AI quota info to response data
 const withQuota = (req, data) => {
@@ -133,8 +135,80 @@ const quiz = asyncHandler(async (req, res) => {
   }
 
   const questions = await generateQuiz(book.title, combinedText, Math.min(count, 10));
+  const quizSession = await AIQuizSession.create({
+    user: req.user.id,
+    book: book._id,
+    pageNumber,
+    questions,
+  });
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, { questions, pageNumber })));
+  res.status(200).json(new ApiResponse(200, withQuota(req, {
+    questions,
+    pageNumber,
+    quizSessionId: quizSession._id,
+  })));
+});
+
+// @desc    Submit quiz answers and award points for correct answers
+// @route   POST /api/ai/quiz/submit
+const submitQuiz = asyncHandler(async (req, res) => {
+  const { quizSessionId, answers } = req.body;
+  if (!quizSessionId) throw new ApiError(400, 'quizSessionId is required');
+  if (!answers || typeof answers !== 'object') throw new ApiError(400, 'answers are required');
+
+  const session = await AIQuizSession.findOne({ _id: quizSessionId, user: req.user.id });
+  if (!session) throw new ApiError(404, 'Quiz session not found');
+
+  if (session.submittedAt) {
+    return res.status(200).json(new ApiResponse(200, {
+      correctCount: session.score.correctCount,
+      totalQuestions: session.score.totalQuestions,
+      pointsAwarded: session.score.pointsAwarded,
+      alreadySubmitted: true,
+    }));
+  }
+
+  let correctCount = 0;
+  session.questions.forEach((q, idx) => {
+    const raw = answers[idx];
+    const selected = Number(raw);
+    if (!Number.isNaN(selected) && selected === q.correctAnswer) {
+      correctCount += 1;
+    }
+  });
+
+  const totalQuestions = session.questions.length;
+  const pointsPerCorrect = Math.max(1, parseInt(process.env.LOYALTY_POINTS_PER_CORRECT_QUIZ || '2', 10));
+  const maxQuizPoints = Math.max(1, parseInt(process.env.LOYALTY_MAX_QUIZ_POINTS || '20', 10));
+  const intendedPoints = Math.min(maxQuizPoints, correctCount * pointsPerCorrect);
+
+  const awardResult = await awardPoints({
+    userId: req.user.id,
+    source: 'quiz_correct_answer',
+    points: intendedPoints,
+    metadata: {
+      quizSessionId: session._id,
+      bookId: session.book,
+      pageNumber: session.pageNumber,
+      correctCount,
+      totalQuestions,
+    },
+  });
+
+  session.submittedAt = new Date();
+  session.score = {
+    correctCount,
+    totalQuestions,
+    pointsAwarded: awardResult.awarded || 0,
+  };
+  await session.save();
+
+  res.status(200).json(new ApiResponse(200, {
+    correctCount,
+    totalQuestions,
+    pointsAwarded: session.score.pointsAwarded,
+    alreadySubmitted: false,
+  }));
 });
 
 // @desc    Generate flashcards from page(s)
@@ -245,4 +319,4 @@ const getPageText = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, { text: pageText, pageNumber }));
 });
 
-module.exports = { askQuestion, summarize, quiz, flashcards, explain, translate, define, getPageText };
+module.exports = { askQuestion, summarize, quiz, submitQuiz, flashcards, explain, translate, define, getPageText };

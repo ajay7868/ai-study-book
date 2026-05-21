@@ -16,7 +16,7 @@ const userPreferencesSchema = new mongoose.Schema(
     fontSize: {
       type: String,
       enum: ['small', 'medium', 'large', 'xlarge'],
-      default: 'medium',
+      default: 'xlarge',
     },
     fontFamily: {
       type: String,

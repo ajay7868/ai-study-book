@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { askQuestion, summarize, quiz, flashcards, explain, translate, define, getPageText } = require('../controllers/aiController');
+const { askQuestion, summarize, quiz, submitQuiz, flashcards, explain, translate, define, getPageText } = require('../controllers/aiController');
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { validateAiAsk } = require('../middleware/validate');
 const { aiLimiter } = require('../middleware/rateLimiter');
@@ -24,6 +24,7 @@ router.get('/usage', asyncHandler(async (req, res) => {
 router.post('/ask', validateAiAsk, aiQuota('ask'), askQuestion);
 router.post('/summarize', aiQuota('summarize'), summarize);
 router.post('/quiz', aiQuota('quiz'), quiz);
+router.post('/quiz/submit', submitQuiz);
 router.post('/flashcards', aiQuota('flashcards'), flashcards);
 router.post('/explain', aiQuota('explain'), explain);
 router.post('/translate', aiQuota('translate'), translate);

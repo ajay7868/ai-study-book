@@ -1,5 +1,19 @@
-import { useState, useEffect } from 'react';
-import { getChallenges, createChallenge, deleteChallenge } from '../api/challengeApi';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  getChallenges,
+  createChallenge,
+  deleteChallenge,
+  getMyGroupChallenges,
+  createGroupChallenge,
+  getGroupChallengeScoreboard,
+} from '../api/challengeApi';
+import {
+  getMyStudyGroups,
+  getPublicStudyGroups,
+  joinStudyGroupByInviteCode,
+  joinStudyGroupById,
+  createStudyGroup,
+} from '../api/studyGroupApi';
 import ChallengeCard from '../components/profile/ChallengeCard';
 import toast from 'react-hot-toast';
 import { FiPlus, FiTarget } from 'react-icons/fi';
@@ -15,29 +29,59 @@ const ChallengesPage = () => {
   const [challenges, setChallenges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [showGroupForm, setShowGroupForm] = useState(false);
   const [tab, setTab] = useState('active');
+  const [groups, setGroups] = useState([]);
+  const [groupChallenges, setGroupChallenges] = useState([]);
+  const [publicGroups, setPublicGroups] = useState([]);
+  const [activeScoreboard, setActiveScoreboard] = useState(null);
+  const [inviteCode, setInviteCode] = useState('');
+  const [joiningGroup, setJoiningGroup] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupIsPublic, setNewGroupIsPublic] = useState(false);
   const [form, setForm] = useState({
     title: '',
     type: 'books_count',
     target: '',
     endDate: '',
   });
+  const [groupForm, setGroupForm] = useState({
+    groupId: '',
+    title: '',
+    target: '',
+    endDate: '',
+  });
 
-  const fetchChallenges = async () => {
+  const fetchChallenges = useCallback(async () => {
     try {
-      const res = await getChallenges(tab);
+      const [res, groupsRes, groupChallengesRes] = await Promise.all([
+        getChallenges(tab),
+        getMyStudyGroups(),
+        getMyGroupChallenges(),
+      ]);
+      const publicRes = await getPublicStudyGroups(8);
       setChallenges(res.data.data.challenges);
+      setGroups(groupsRes.data.data.groups || []);
+      setGroupChallenges(groupChallengesRes.data.data.challenges || []);
+      setPublicGroups(publicRes.data.data.groups || []);
     } catch {
       toast.error('Failed to load challenges');
     } finally {
       setLoading(false);
     }
-  };
+  }, [tab]);
 
   useEffect(() => {
     setLoading(true);
     fetchChallenges();
-  }, [tab]);
+  }, [fetchChallenges]);
+
+  useEffect(() => {
+    if (groups.length > 0 && !groupForm.groupId) {
+      setGroupForm((prev) => ({ ...prev, groupId: groups[0]._id }));
+    }
+  }, [groups, groupForm.groupId]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -70,6 +114,122 @@ const ChallengesPage = () => {
       toast.success('Challenge deleted');
     } catch {
       toast.error('Failed to delete challenge');
+    }
+  };
+
+  const handleCreateGroupChallenge = async (e) => {
+    e.preventDefault();
+    if (groups.length === 0) {
+      toast.error('Join or create a study group first');
+      return;
+    }
+    if (!groupForm.groupId) {
+      toast.error('Select a study group first');
+      return;
+    }
+    if (!groupForm.title || !groupForm.target || !groupForm.endDate) {
+      toast.error('Please fill title, target and end date');
+      return;
+    }
+
+    try {
+      await createGroupChallenge(groupForm.groupId, {
+        title: groupForm.title,
+        target: parseInt(groupForm.target, 10),
+        endDate: new Date(groupForm.endDate).toISOString(),
+      });
+      toast.success('Group challenge created');
+      setShowGroupForm(false);
+      setGroupForm({ groupId: '', title: '', target: '', endDate: '' });
+      fetchChallenges();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to create group challenge');
+    }
+  };
+
+  const handleViewScoreboard = async (challenge) => {
+    try {
+      const res = await getGroupChallengeScoreboard(challenge.group._id, challenge._id);
+      setActiveScoreboard({ challenge, ...res.data.data });
+    } catch {
+      toast.error('Could not load scoreboard');
+    }
+  };
+
+  const handleJoinGroup = async (e) => {
+    e.preventDefault();
+    const code = inviteCode.trim().toUpperCase();
+    if (!code) {
+      toast.error('Enter an invite code');
+      return;
+    }
+    setJoiningGroup(true);
+    try {
+      await joinStudyGroupByInviteCode(code);
+      toast.success('Joined study group');
+      setInviteCode('');
+      fetchChallenges();
+      setShowGroupForm(true);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to join group');
+    } finally {
+      setJoiningGroup(false);
+    }
+  };
+
+  const handleJoinPublicGroup = async (groupId) => {
+    try {
+      await joinStudyGroupById(groupId);
+      toast.success('Joined study group');
+      await fetchChallenges();
+      setShowGroupForm(true);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to join group');
+    }
+  };
+
+  const handleCopyInviteCode = async (code) => {
+    const value = String(code || '').trim();
+    if (!value) {
+      toast.error('Invite code not available');
+      return;
+    }
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const tmp = document.createElement('textarea');
+        tmp.value = value;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+      }
+      toast.success('Invite code copied');
+    } catch {
+      toast.error('Could not copy invite code');
+    }
+  };
+
+  const handleCreateGroup = async (e) => {
+    e.preventDefault();
+    const name = newGroupName.trim();
+    if (!name) {
+      toast.error('Enter a group name');
+      return;
+    }
+    setCreatingGroup(true);
+    try {
+      await createStudyGroup({ name, isPublic: newGroupIsPublic });
+      toast.success('Group created');
+      setNewGroupName('');
+      setNewGroupIsPublic(false);
+      await fetchChallenges();
+      setShowGroupForm(true);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not create group');
+    } finally {
+      setCreatingGroup(false);
     }
   };
 
@@ -180,6 +340,239 @@ const ChallengesPage = () => {
           ))}
         </div>
       )}
+
+      <section className="mt-10 border-t border-gray-200 pt-8">
+        {groups.length > 0 && (
+          <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+            <p className="text-sm font-semibold text-gray-900 mb-2">Your groups</p>
+            <div className="space-y-2">
+              {groups.map((group) => (
+                <div key={group._id} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-700">{group.name}</span>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                        group.isPublic
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-gray-100 text-gray-700'
+                      }`}
+                    >
+                      {group.isPublic ? 'Public' : 'Private'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500">
+                      Invite code: <span className="font-mono text-gray-700">{group.inviteCode}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyInviteCode(group.inviteCode)}
+                      className="px-2 py-1 rounded-md bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {groups.length === 0 && (
+          <form onSubmit={handleCreateGroup} className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+            <p className="text-sm font-semibold text-gray-900 mb-2">Create your first study group</p>
+            <div className="flex gap-2 mb-3">
+              <input
+                type="text"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                placeholder="e.g. Physics Sprint Squad"
+                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                maxLength={100}
+              />
+            </div>
+            <div className="flex items-center justify-between mb-3 text-sm">
+              <div>
+                <p className="font-medium text-gray-800">Group visibility</p>
+                <p className="text-xs text-gray-500">
+                  Private groups are joinable only via invite code.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={newGroupIsPublic}
+                  onChange={(e) => setNewGroupIsPublic(e.target.checked)}
+                  className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span className="text-sm text-gray-700">Public</span>
+              </label>
+            </div>
+            <button
+              type="submit"
+              disabled={creatingGroup}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {creatingGroup ? 'Creating...' : `Create ${newGroupIsPublic ? 'Public' : 'Private'} Group`}
+            </button>
+          </form>
+        )}
+
+        <form onSubmit={handleJoinGroup} className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+          <p className="text-sm font-semibold text-gray-900 mb-2">Join a group by invite code</p>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="e.g. SQUAD123"
+              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm uppercase"
+              maxLength={20}
+            />
+            <button
+              type="submit"
+              disabled={joiningGroup}
+              className="px-4 py-2 bg-gray-900 text-white rounded-lg text-sm hover:bg-black disabled:opacity-60"
+            >
+              {joiningGroup ? 'Joining...' : 'Join'}
+            </button>
+          </div>
+        </form>
+
+        {publicGroups.length > 0 && (
+          <div className="bg-white border border-gray-200 rounded-xl p-4 mb-4">
+            <p className="text-sm font-semibold text-gray-900 mb-2">Public groups you can join</p>
+            <div className="space-y-2">
+              {publicGroups
+                .filter((group) => !groups.some((mine) => mine._id === group._id))
+                .slice(0, 5)
+                .map((group) => (
+                  <div key={group._id} className="flex items-center justify-between gap-2 text-sm">
+                    <div>
+                      <p className="text-gray-800 font-medium">{group.name}</p>
+                      <p className="text-gray-500 text-xs">{group.memberCount || 0} members</p>
+                    </div>
+                    <button
+                      onClick={() => handleJoinPublicGroup(group._id)}
+                      className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                    >
+                      Join
+                    </button>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Group challenges (friends / squads)</h2>
+            <p className="text-sm text-gray-500">Create a shared pages-read sprint with your study group.</p>
+          </div>
+          <button
+            onClick={() => {
+              if (groups.length === 0) {
+                toast.error('No study groups found. Join or create one first.');
+                return;
+              }
+              setShowGroupForm((prev) => !prev);
+            }}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium"
+          >
+            <FiPlus /> New Group Challenge
+          </button>
+        </div>
+
+        {showGroupForm && (
+          <form onSubmit={handleCreateGroupChallenge} className="bg-white border border-gray-200 rounded-xl p-4 mb-4 space-y-3">
+            <select
+              value={groupForm.groupId}
+              onChange={(e) => setGroupForm({ ...groupForm, groupId: e.target.value })}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+            >
+              <option value="">Choose a study group</option>
+              {groups.map((group) => (
+                <option key={group._id} value={group._id}>{group.name}</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={groupForm.title}
+              onChange={(e) => setGroupForm({ ...groupForm, title: e.target.value })}
+              placeholder="Challenge name (e.g., Physics Sprint Week 1)"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <input
+                type="number"
+                value={groupForm.target}
+                onChange={(e) => setGroupForm({ ...groupForm, target: e.target.value })}
+                placeholder="Target pages"
+                min={1}
+                className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+              />
+              <input
+                type="date"
+                value={groupForm.endDate}
+                onChange={(e) => setGroupForm({ ...groupForm, endDate: e.target.value })}
+                min={new Date().toISOString().split('T')[0]}
+                className="px-3 py-2 border border-gray-300 rounded-lg text-sm"
+              />
+            </div>
+            <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700">
+              Create Group Challenge
+            </button>
+          </form>
+        )}
+
+        {groupChallenges.length === 0 ? (
+          <div className="text-sm text-gray-500 bg-gray-50 rounded-xl p-4">
+            No active group challenges yet. Join or create a study group and start a squad sprint.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {groupChallenges.map((challenge) => (
+              <div key={challenge._id} className="bg-white border border-gray-200 rounded-xl p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm text-gray-500">{challenge.group?.name || 'Study Group'}</p>
+                    <h3 className="font-semibold text-gray-900">{challenge.title}</h3>
+                    <p className="text-xs text-gray-500">Target: {challenge.target} pages</p>
+                  </div>
+                  <button
+                    onClick={() => handleViewScoreboard(challenge)}
+                    className="px-3 py-2 text-sm bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100"
+                  >
+                    View scoreboard
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeScoreboard && (
+          <div className="mt-5 bg-indigo-50 border border-indigo-100 rounded-xl p-4">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="font-semibold text-indigo-900">{activeScoreboard.challenge.title}</h3>
+              <span className="text-sm text-indigo-700">
+                {activeScoreboard.metric.current}/{activeScoreboard.metric.target} pages
+              </span>
+            </div>
+            <div className="h-2 bg-indigo-100 rounded-full overflow-hidden mb-3">
+              <div className="h-full bg-indigo-600" style={{ width: `${activeScoreboard.metric.progress}%` }} />
+            </div>
+            <div className="space-y-1">
+              {activeScoreboard.members?.map((member) => (
+                <div key={member.userId} className="flex items-center justify-between text-sm">
+                  <span className="text-indigo-900">{member.name}</span>
+                  <span className="text-indigo-700">{member.pagesRead} pages</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 };

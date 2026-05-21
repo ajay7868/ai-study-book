@@ -50,6 +50,9 @@ const promotionRoutes = require('./routes/promotionRoutes');
 const universityRoutes = require('./routes/universityRoutes');
 const teacherRoutes = require('./routes/teacherRoutes');
 const studentUniversityRoutes = require('./routes/studentUniversityRoutes');
+const dashboardRoutes = require('./routes/dashboardRoutes');
+const loyaltyRoutes = require('./routes/loyaltyRoutes');
+const feedbackRoutes = require('./routes/feedbackRoutes');
 
 const app = express();
 
@@ -173,6 +176,9 @@ app.use('/api/promotions', promotionRoutes);
 app.use('/api/university', universityRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/university-access', studentUniversityRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/loyalty', loyaltyRoutes);
+app.use('/api/feedback', feedbackRoutes);
 
 // Health check — basic status (safe for public)
 app.get('/api/health', async (req, res) => {

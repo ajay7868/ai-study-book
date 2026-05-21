@@ -103,6 +103,17 @@ const validateEnv = () => {
   if (isProd && !process.env.CLIENT_URL) {
     console.warn('[ENV] CLIENT_URL not set — CORS will use default. Set it to your frontend domain.');
   }
+  if (isProd && process.env.CLIENT_URL && !/^https:\/\//i.test(process.env.CLIENT_URL)) {
+    console.warn('[ENV] CLIENT_URL should use https:// in production.');
+  }
+
+  if (isProd && String(process.env.OTP_MODE || '').toLowerCase() !== 'random') {
+    console.warn('[ENV] OTP_MODE is not set to random — OTP may remain predictable for production.');
+  }
+
+  if (isProd && !process.env.HEALTH_SECRET) {
+    console.warn('[ENV] HEALTH_SECRET not configured — detailed health checks cannot be safely gated.');
+  }
 
   if (isProd && ['1', 'true', 'yes', 'on'].includes(String(process.env.DISABLE_RATE_LIMITS || '').toLowerCase())) {
     console.warn(

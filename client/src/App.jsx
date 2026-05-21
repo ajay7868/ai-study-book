@@ -2,6 +2,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import Navbar from './components/common/Navbar';
 import MobileBottomNav from './components/common/MobileBottomNav';
+import FeedbackWidget from './components/common/FeedbackWidget';
 
 function App() {
   const location = useLocation();
@@ -23,6 +24,7 @@ function App() {
         <Outlet />
       </main>
       {!hideBottomNav && <MobileBottomNav />}
+      {!hideNavbar && <FeedbackWidget />}
     </>
   );
 }

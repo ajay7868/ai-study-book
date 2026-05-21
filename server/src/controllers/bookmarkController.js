@@ -3,6 +3,7 @@ const Book = require('../models/Book');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const { awardPoints } = require('../services/loyaltyService');
 
 // @desc    Toggle bookmark on a page
 // @route   POST /api/bookmarks/:bookId
@@ -34,6 +35,11 @@ const toggleBookmark = asyncHandler(async (req, res) => {
       book: bookId,
       pageNumber,
       label: label || `Page ${pageNumber}`,
+    });
+    await awardPoints({
+      userId: req.user.id,
+      source: 'bookmark_created',
+      metadata: { bookId, pageNumber },
     });
     res.status(201).json(new ApiResponse(201, { bookmarked: true, bookmark }, 'Bookmark added'));
   }

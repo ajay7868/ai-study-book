@@ -25,8 +25,29 @@ const ReadingHeatmap = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return null;
-  if (data.length === 0) return null;
+  if (loading) {
+    return (
+      <div className="bg-white border border-gray-200 rounded-xl p-4 mt-6">
+        <div className="flex items-center gap-2 mb-1">
+          <FiActivity className="text-indigo-600" />
+          <h3 className="font-semibold text-gray-900 text-sm">Reading Heatmap</h3>
+        </div>
+        <p className="text-sm text-gray-500">Loading heatmap...</p>
+      </div>
+    );
+  }
+
+  if (data.length === 0) {
+    return (
+      <div className="bg-white border border-gray-200 rounded-xl p-4 mt-6">
+        <div className="flex items-center gap-2 mb-1">
+          <FiActivity className="text-indigo-600" />
+          <h3 className="font-semibold text-gray-900 text-sm">Reading Heatmap</h3>
+        </div>
+        <p className="text-sm text-gray-500">No activity yet. Read for a few days to populate this heatmap.</p>
+      </div>
+    );
+  }
 
   // Build lookup map
   const lookup = {};

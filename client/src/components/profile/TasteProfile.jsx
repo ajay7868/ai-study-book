@@ -22,8 +22,29 @@ const TasteProfile = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return null;
-  if (profile.length === 0) return null;
+  if (loading) {
+    return (
+      <div className="bg-white border border-gray-200 rounded-xl p-4 mt-6">
+        <div className="flex items-center gap-2 mb-1">
+          <FiPieChart className="text-indigo-600" />
+          <h3 className="font-semibold text-gray-900 text-sm">Reading Taste Profile</h3>
+        </div>
+        <p className="text-sm text-gray-500">Loading taste profile...</p>
+      </div>
+    );
+  }
+
+  if (profile.length === 0) {
+    return (
+      <div className="bg-white border border-gray-200 rounded-xl p-4 mt-6">
+        <div className="flex items-center gap-2 mb-1">
+          <FiPieChart className="text-indigo-600" />
+          <h3 className="font-semibold text-gray-900 text-sm">Reading Taste Profile</h3>
+        </div>
+        <p className="text-sm text-gray-500">No profile yet. Read books from different categories to build your taste map.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4 mt-6">

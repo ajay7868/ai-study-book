@@ -34,40 +34,52 @@ const ReadingStats = () => {
     fetchStats();
   }, []);
 
-  if (loading || !stats) return null;
+  if (loading || !stats) {
+    return (
+      <div className="mt-8 bg-white border border-gray-200 rounded-xl p-4">
+        <h2 className="text-xl font-bold text-gray-900 mb-2">Reading Stats</h2>
+        <p className="text-sm text-gray-500">Loading reading stats...</p>
+      </div>
+    );
+  }
 
   const hasData = stats.totalSessions > 0;
-  if (!hasData) return null;
 
   return (
     <div className="mt-8">
       <h2 className="text-xl font-bold text-gray-900 mb-4">Reading Stats</h2>
-      <div className="grid grid-cols-2 gap-3">
-        <StatCard
-          icon={FiClock}
-          label="Reading Time"
-          value={stats.totalReadingHours >= 1 ? `${stats.totalReadingHours}h` : `${stats.totalReadingMinutes}m`}
-          color="bg-indigo-500"
-        />
-        <StatCard
-          icon={FiBookOpen}
-          label="Books Completed"
-          value={stats.booksCompleted}
-          color="bg-green-500"
-        />
-        <StatCard
-          icon={FiLayers}
-          label="Pages Read"
-          value={stats.totalPagesRead}
-          color="bg-blue-500"
-        />
-        <StatCard
-          icon={FiActivity}
-          label="Sessions"
-          value={stats.totalSessions}
-          color="bg-purple-500"
-        />
-      </div>
+      {!hasData ? (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 text-sm text-gray-500">
+          No reading sessions yet. Start reading to unlock analytics.
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <StatCard
+            icon={FiClock}
+            label="Reading Time"
+            value={stats.totalReadingHours >= 1 ? `${stats.totalReadingHours}h` : `${stats.totalReadingMinutes}m`}
+            color="bg-indigo-500"
+          />
+          <StatCard
+            icon={FiBookOpen}
+            label="Books Completed"
+            value={stats.booksCompleted}
+            color="bg-green-500"
+          />
+          <StatCard
+            icon={FiLayers}
+            label="Pages Read"
+            value={stats.totalPagesRead}
+            color="bg-blue-500"
+          />
+          <StatCard
+            icon={FiActivity}
+            label="Sessions"
+            value={stats.totalSessions}
+            color="bg-purple-500"
+          />
+        </div>
+      )}
     </div>
   );
 };

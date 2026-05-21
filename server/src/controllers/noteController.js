@@ -3,6 +3,7 @@ const Book = require('../models/Book');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const { awardPoints } = require('../services/loyaltyService');
 
 // @desc    Create a note
 // @route   POST /api/notes/:bookId
@@ -24,6 +25,11 @@ const createNote = asyncHandler(async (req, res) => {
     book: bookId,
     pageNumber,
     content,
+  });
+  await awardPoints({
+    userId: req.user.id,
+    source: 'note_created',
+    metadata: { bookId, pageNumber },
   });
 
   res.status(201).json(new ApiResponse(201, { note }, 'Note created'));

@@ -166,10 +166,10 @@ const HomePage = () => {
             {/* CTA buttons */}
             <div className="flex flex-col sm:flex-row gap-3 justify-center mb-6">
               <Link
-                to="/books"
+                to={isAuthenticated ? '/dashboard' : '/books'}
                 className="group inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-white text-indigo-600 font-bold rounded-2xl hover:bg-indigo-50 transition-all shadow-xl shadow-black/10 text-sm sm:text-base"
               >
-                Browse Books
+                {isAuthenticated ? 'Open Dashboard' : 'Browse Books'}
                 <FiArrowRight className="group-hover:translate-x-1 transition-transform" />
               </Link>
               <Link
@@ -247,7 +247,7 @@ const HomePage = () => {
         <div className="max-w-7xl mx-auto px-4">
           <div className="text-center mb-12">
             <span className="inline-block px-3 py-1 bg-indigo-50 text-indigo-600 text-xs font-semibold rounded-full mb-3">
-              WHY STUDENTS LOVE US
+              WHY PEOPLE LOVE US
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-3">
               Not just reading. <span className="text-indigo-600">Smart studying.</span>

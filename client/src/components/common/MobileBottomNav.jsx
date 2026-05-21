@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { FiHome, FiUser, FiRss, FiSearch } from 'react-icons/fi';
+import { FiHome, FiUser, FiRss, FiSearch, FiTarget } from 'react-icons/fi';
 
 const MobileBottomNav = () => {
   const { isAuthenticated } = useAuth();
@@ -22,6 +22,7 @@ const MobileBottomNav = () => {
     { to: '/books', icon: FiSearch, label: 'Browse' },
     ...(isAuthenticated
       ? [
+          { to: '/dashboard', icon: FiTarget, label: 'Dashboard' },
           { to: '/feed', icon: FiRss, label: 'Feed' },
           { to: '/profile', icon: FiUser, label: 'Profile' },
         ]

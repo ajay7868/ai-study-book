@@ -3,6 +3,7 @@ const Book = require('../models/Book');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const { awardPoints } = require('../services/loyaltyService');
 
 // @desc    Create a highlight
 // @route   POST /api/highlights/:bookId
@@ -26,6 +27,11 @@ const createHighlight = asyncHandler(async (req, res) => {
     region,
     color: color || 'yellow',
     note: note || '',
+  });
+  await awardPoints({
+    userId: req.user.id,
+    source: 'highlight_created',
+    metadata: { bookId, pageNumber },
   });
 
   res.status(201).json(new ApiResponse(201, { highlight }, 'Highlight created'));

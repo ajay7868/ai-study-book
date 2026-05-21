@@ -21,8 +21,29 @@ const ReadingCalendar = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return null;
-  if (data.length === 0) return null;
+  if (loading) {
+    return (
+      <div className="bg-white border border-gray-200 rounded-xl p-4 mt-6">
+        <div className="flex items-center gap-2 mb-1">
+          <FiCalendar className="text-green-600" />
+          <h3 className="font-semibold text-gray-900 text-sm">Reading Calendar</h3>
+        </div>
+        <p className="text-sm text-gray-500">Loading calendar...</p>
+      </div>
+    );
+  }
+
+  if (data.length === 0) {
+    return (
+      <div className="bg-white border border-gray-200 rounded-xl p-4 mt-6">
+        <div className="flex items-center gap-2 mb-1">
+          <FiCalendar className="text-green-600" />
+          <h3 className="font-semibold text-gray-900 text-sm">Reading Calendar</h3>
+        </div>
+        <p className="text-sm text-gray-500">No calendar activity yet. Start reading to track your daily streak.</p>
+      </div>
+    );
+  }
 
   // Build a lookup from date to minutes
   const lookup = {};

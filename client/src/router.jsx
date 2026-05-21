@@ -16,6 +16,7 @@ import ChallengesPage from './pages/ChallengesPage';
 import FeedPage from './pages/FeedPage';
 import PublicProfilePage from './pages/PublicProfilePage';
 import NotFoundPage from './pages/NotFoundPage';
+import StudentDashboardPage from './pages/StudentDashboardPage';
 
 // Admin
 import AdminLoginPage from './pages/admin/AdminLoginPage';
@@ -83,6 +84,10 @@ const router = createBrowserRouter([
       {
         path: 'profile',
         element: <ProtectedRoute><ProfilePage /></ProtectedRoute>,
+      },
+      {
+        path: 'dashboard',
+        element: <ProtectedRoute><StudentDashboardPage /></ProtectedRoute>,
       },
       {
         path: 'favorites',

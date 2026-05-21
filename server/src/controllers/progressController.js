@@ -4,6 +4,7 @@ const Book = require('../models/Book');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const { awardPoints } = require('../services/loyaltyService');
 
 // @desc    Save/update reading progress
 // @route   PUT /api/progress/:bookId
@@ -49,6 +50,11 @@ const saveProgress = asyncHandler(async (req, res) => {
           if (challenge.current >= challenge.target) {
             challenge.isCompleted = true;
             challenge.completedAt = new Date();
+            await awardPoints({
+              userId: req.user.id,
+              source: 'challenge_completed',
+              metadata: { challengeId: challenge._id },
+            });
           }
           await challenge.save();
         }

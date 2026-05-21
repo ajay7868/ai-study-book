@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { askQuestion, summarizePage, generateQuiz, generateFlashcards, translatePage, getAIUsage } from '../../api/aiApi';
+import { askQuestion, summarizePage, generateQuiz, submitQuizAnswers, generateFlashcards, translatePage, getAIUsage } from '../../api/aiApi';
 import { getPageDoubts, askDoubt, upvoteDoubt } from '../../api/doubtApi';
 import useFocusTrap from '../../hooks/useFocusTrap';
 import {
@@ -19,6 +19,9 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [quizData, setQuizData] = useState(null);
   const [quizAnswers, setQuizAnswers] = useState({});
+  const [quizSessionId, setQuizSessionId] = useState(null);
+  const [quizResult, setQuizResult] = useState(null);
+  const [quizSubmitting, setQuizSubmitting] = useState(false);
   const [flashcardData, setFlashcardData] = useState(null);
   const [flashcardIndex, setFlashcardIndex] = useState(0);
   const [flashcardFlipped, setFlashcardFlipped] = useState(false);
@@ -114,10 +117,13 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
     setShowUpgrade(null);
     setQuizData(null);
     setQuizAnswers({});
+    setQuizSessionId(null);
+    setQuizResult(null);
     addMessage('user', `Generate quiz from page ${currentPage}`);
     try {
       const res = await generateQuiz(bookId, currentPage, 5);
       const questions = res.data.data.questions;
+      setQuizSessionId(res.data.data.quizSessionId || null);
       updateQuota(res.data.data);
       if (questions && questions.length > 0 && questions[0].question !== 'Quiz generation failed. Try again.') {
         setQuizData(questions);
@@ -229,6 +235,28 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
   const selectQuizAnswer = (qIdx, aIdx) => {
     setQuizAnswers((prev) => ({ ...prev, [qIdx]: aIdx }));
   };
+
+  useEffect(() => {
+    const submitIfCompleted = async () => {
+      if (!quizData || !quizSessionId || quizResult || quizSubmitting) return;
+      if (Object.keys(quizAnswers).length < quizData.length) return;
+
+      setQuizSubmitting(true);
+      try {
+        const res = await submitQuizAnswers(quizSessionId, quizAnswers);
+        setQuizResult(res.data.data);
+        const { correctCount, totalQuestions, pointsAwarded, alreadySubmitted } = res.data.data;
+        if (!alreadySubmitted) {
+          addMessage('ai', `Quiz submitted! You got ${correctCount}/${totalQuestions} correct and earned ${pointsAwarded} points.`);
+        }
+      } catch {
+        addMessage('ai', 'Quiz scored locally, but points could not be recorded. Please try another quiz.');
+      } finally {
+        setQuizSubmitting(false);
+      }
+    };
+    submitIfCompleted();
+  }, [quizData, quizSessionId, quizAnswers, quizResult, quizSubmitting]);
 
   // Check if a feature is locked for this user's tier
   const isLocked = (feature) => {
@@ -433,6 +461,14 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
                 )}
               </div>
             ))}
+            {quizSubmitting && (
+              <div className="text-xs text-gray-400">Submitting quiz score...</div>
+            )}
+            {quizResult && (
+              <div className="bg-indigo-900/40 border border-indigo-700 rounded-lg px-3 py-2 text-xs text-indigo-200">
+                Score: {quizResult.correctCount}/{quizResult.totalQuestions} | Points earned: {quizResult.pointsAwarded}
+              </div>
+            )}
           </div>
         )}
 

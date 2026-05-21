@@ -95,8 +95,8 @@ module.exports = {
 
     // Daily quota per tier
     QUOTA: {
-      FREE: envInt('AI_QUOTA_FREE', 10),              // Free users: 10 req/day
-      SUBSCRIBED: envInt('AI_QUOTA_SUBSCRIBED', 50),   // Subscribed: 50 req/day
+      FREE: envInt('AI_QUOTA_FREE', 100),              // Free users: 10 req/day
+      SUBSCRIBED: envInt('AI_QUOTA_SUBSCRIBED', 500),   // Subscribed: 50 req/day
       PREMIUM_AI: envInt('AI_QUOTA_PREMIUM', 200),     // Premium AI add-on: 200 req/day
     },
 

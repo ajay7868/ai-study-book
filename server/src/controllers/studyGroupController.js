@@ -16,7 +16,7 @@ const createGroup = asyncHandler(async (req, res) => {
     name,
     description,
     creator: req.user.id,
-    isPublic: isPublic !== false,
+    isPublic: isPublic === true,
     maxMembers: maxMembers || 50,
     inviteCode,
     members: [{ user: req.user.id, role: 'admin' }],
@@ -36,7 +36,7 @@ const getPublicGroups = asyncHandler(async (req, res) => {
 
   const [groups, total] = await Promise.all([
     StudyGroup.find(filter)
-      .populate('creator', 'name phone')
+      .populate('creator', 'name')
       .populate('currentlyReading', 'title author coverImage')
       .sort({ createdAt: -1 })
       .skip((pageNum - 1) * limitNum)
@@ -59,7 +59,7 @@ const getPublicGroups = asyncHandler(async (req, res) => {
 // @desc    Get my groups
 const getMyGroups = asyncHandler(async (req, res) => {
   const groups = await StudyGroup.find({ 'members.user': req.user.id })
-    .populate('creator', 'name phone')
+    .populate('creator', 'name')
     .populate('currentlyReading', 'title author coverImage')
     .sort({ updatedAt: -1 });
 
@@ -74,27 +74,51 @@ const getMyGroups = asyncHandler(async (req, res) => {
 // @desc    Get group details
 const getGroup = asyncHandler(async (req, res) => {
   const group = await StudyGroup.findById(req.params.id)
-    .populate('creator', 'name phone')
-    .populate('members.user', 'name phone')
+    .populate('creator', 'name')
+    .populate('members.user', 'name')
     .populate('currentlyReading', 'title author coverImage');
 
   if (!group) throw new ApiError(404, 'Group not found');
 
-  res.status(200).json(new ApiResponse(200, { group }));
+  const isMember = !!req.user && group.members.some((m) => m.user?._id?.toString() === req.user.id.toString());
+  if (!group.isPublic && !isMember) {
+    throw new ApiError(403, 'This group is private');
+  }
+
+  const groupObj = group.toObject();
+  groupObj.memberCount = group.members.length;
+
+  // Keep private/member details hidden from non-members.
+  if (!isMember) {
+    groupObj.members = undefined;
+    groupObj.inviteCode = undefined;
+  }
+
+  res.status(200).json(new ApiResponse(200, { group: groupObj }));
 });
 
 // @desc    Join a group (by ID or invite code)
 const joinGroup = asyncHandler(async (req, res) => {
-  const { inviteCode } = req.body;
+  const { inviteCode } = req.body || {};
 
   let group;
   if (req.params.id) {
     group = await StudyGroup.findById(req.params.id);
   } else if (inviteCode) {
-    group = await StudyGroup.findOne({ inviteCode });
+    const normalizedCode = String(inviteCode).trim().toUpperCase();
+    group = await StudyGroup.findOne({ inviteCode: normalizedCode });
+    if (!group) {
+      group = await StudyGroup.findOne({
+        inviteCode: { $regex: `^${normalizedCode}$`, $options: 'i' },
+      });
+    }
   }
 
   if (!group) throw new ApiError(404, 'Group not found');
+
+  if (req.params.id && group.isPublic === false) {
+    throw new ApiError(403, 'This group is private. Join with invite code.');
+  }
 
   const isMember = group.members.some((m) => m.user.toString() === req.user.id);
   if (isMember) throw new ApiError(400, 'Already a member');

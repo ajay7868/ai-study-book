@@ -9,6 +9,9 @@ export const summarizePage = (bookId, pageNumber) =>
 export const generateQuiz = (bookId, pageNumber, count = 5) =>
   api.post('/ai/quiz', { bookId, pageNumber, count });
 
+export const submitQuizAnswers = (quizSessionId, answers) =>
+  api.post('/ai/quiz/submit', { quizSessionId, answers });
+
 export const generateFlashcards = (bookId, pageNumber, count = 5) =>
   api.post('/ai/flashcards', { bookId, pageNumber, count });
 

@@ -3,6 +3,7 @@ const ReadingProgress = require('../models/ReadingProgress');
 const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
+const { awardPoints } = require('../services/loyaltyService');
 
 // @desc    Start a reading session
 // @route   POST /api/analytics/session/start
@@ -43,6 +44,19 @@ const endSession = asyncHandler(async (req, res) => {
     session.pagesViewed = [...new Set(pagesViewed)];
   }
   await session.save();
+
+  const minSeconds = Math.max(60, parseInt(process.env.LOYALTY_MIN_READING_SECONDS || '300', 10));
+  if (session.durationSeconds >= minSeconds) {
+    const pointsPerMinute = Math.max(1, parseInt(process.env.LOYALTY_POINTS_PER_READING_MINUTE || '1', 10));
+    const maxPerSession = Math.max(5, parseInt(process.env.LOYALTY_MAX_READING_SESSION_POINTS || '40', 10));
+    const earned = Math.min(maxPerSession, Math.floor(session.durationSeconds / 60) * pointsPerMinute);
+    await awardPoints({
+      userId: req.user.id,
+      source: 'reading_minutes',
+      points: earned,
+      metadata: { sessionId: session._id, bookId: session.book, durationSeconds: session.durationSeconds },
+    });
+  }
 
   res.status(200).json(new ApiResponse(200, { session }, 'Session ended'));
 });

@@ -33,7 +33,7 @@ const LOCAL_STORAGE_KEY = 'readerPreferences';
 
 const DEFAULT_PREFS = {
   readerTheme: 'light',
-  fontSize: 'large',
+  fontSize: 'xlarge',
   fontFamily: 'default',
   brightness: 100,
   ttsVoice: '',

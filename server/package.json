@@ -25,7 +25,8 @@
     "test:student": "jest --testPathPattern=student-university --detectOpenHandles --forceExit",
     "test:visibility": "jest --testPathPattern=book-visibility --detectOpenHandles --forceExit",
     "reader:audit": "node src/scripts/auditReaderRenderQuality.js",
-    "reader:load:smoke": "node src/scripts/readerLoadSmoke.js"
+    "reader:load:smoke": "node src/scripts/readerLoadSmoke.js",
+    "audit:prod-env": "node src/scripts/auditProductionReadiness.js"
   },
   "keywords": [],
   "author": "",
