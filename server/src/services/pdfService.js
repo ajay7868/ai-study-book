@@ -10,19 +10,42 @@ const {
   Image: CanvasImage,
 } = require('canvas');
 
-// Polyfill browser globals that pdfjs-dist expects in Node.js (order: before pdfjs require).
-// Always override — never guard with `typeof === 'undefined'`. If another package bound a
-// non-canvas Image/ImageData/DOMMatrix first, the guard would silently skip us and pdf.js
-// would still receive a non-canvas object, triggering "Image or Canvas expected".
+// ─── Global polyfills — must ALL be set BEFORE requiring pdfjs-dist ────────────
+// pdfjs captures globalThis references at require() time.
+
+// canvas polyfills: always unconditionally override so a previously-loaded
+// non-canvas Image / ImageData won't slip past the `typeof === undefined` guard.
 globalThis.DOMMatrix = CanvasDOMMatrix;
 globalThis.Path2D = CanvasPath2D;
 globalThis.ImageData = CanvasImageData;
 globalThis.Image = CanvasImage;
 
-// Disable browser-only image decoding paths that produce Web ImageBitmap/OffscreenCanvas
-// objects which node-canvas's drawImage does not accept.
+// Disable ImageBitmap / OffscreenCanvas — node-canvas drawImage() rejects them.
 globalThis.createImageBitmap = undefined;
 globalThis.OffscreenCanvas = undefined;
+
+// Node 18+ native fetch does NOT support file:// URLs.
+// pdfjs uses fetch to load standard_fonts/*.ttf / *.pfb from the local file system.
+// We intercept file:// requests and serve them with fs.readFileSync; all other URLs
+// go through the real fetch so network CDN/cMap requests still work.
+if (typeof globalThis.fetch === 'function' && !globalThis.__pdfFetchPatched) {
+  const _realFetch = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = async function pdfFileFetch(input, init) {
+    const url = typeof input === 'string' ? input
+      : (input instanceof URL ? input.href : (input && input.url) || String(input));
+    if (url.startsWith('file://')) {
+      try {
+        const filePath = decodeURIComponent(new URL(url).pathname);
+        const data = fs.readFileSync(filePath);
+        return new Response(data, { status: 200, headers: { 'Content-Type': 'application/octet-stream' } });
+      } catch (err) {
+        return new Response(null, { status: 404, statusText: err.message });
+      }
+    }
+    return _realFetch(input, init);
+  };
+  globalThis.__pdfFetchPatched = true;
+}
 
 // Use pdfjs-dist v3 legacy build (CommonJS, Node.js compatible)
 const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
@@ -54,9 +77,17 @@ class NodeCanvasFactory {
   }
 }
 
-// Standard 14 fonts (Helvetica, etc.): required for text on many PDFs. On Node, pdf.js
-// defaults disableFontFace=true which skips glyphs and yields blank pages — see mozilla/pdf.js#10623.
-const standardFontsDir = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts');
+const pdfjsDistBase = path.dirname(require.resolve('pdfjs-dist/package.json'));
+
+// CMap files — map character codes → glyph IDs for Type0/CIDFont embedded fonts.
+// Without cMapUrl every character in a CID-keyed font renders as a solid box.
+const cmapsDir = path.join(pdfjsDistBase, 'cmaps');
+const cMapUrl = fs.existsSync(cmapsDir)
+  ? `${pathToFileURL(cmapsDir).href}/`
+  : null;
+
+// Standard 14 fonts directory (Liberation + Foxit PFB fallbacks).
+const standardFontsDir = path.join(pdfjsDistBase, 'standard_fonts');
 const standardFontDataUrl = fs.existsSync(standardFontsDir)
   ? `${pathToFileURL(standardFontsDir).href}/`
   : null;
@@ -66,15 +97,20 @@ if (standardFontDataUrl) {
 
 const getDocumentParams = (data) => ({
   data,
-  disableFontFace: false,
-  useSystemFonts: true,
-  // Disable offscreen/ImageBitmap decoding paths — node-canvas drawImage() only
-  // accepts Image, Canvas, or Buffer, not Web ImageBitmap objects.
-  isOffscreenCanvasSupported: false,
-  // Provide the Node-compatible canvas factory so pdfjs can create intermediate
-  // canvases for inline images, type-3 fonts, etc. without hitting document.createElement.
-  canvasFactory: new NodeCanvasFactory(),
+  // cMapUrl + cMapPacked: resolve CID character-code → glyph mapping.
+  // Critical — without this, virtually all typeset PDF textbooks render text as boxes.
+  ...(cMapUrl ? { cMapUrl, cMapPacked: true } : {}),
+  // standardFontDataUrl: substitute built-in font names (Helvetica, Times, etc.)
   ...(standardFontDataUrl ? { standardFontDataUrl } : {}),
+  // disableFontFace: false — allow pdfjs to load embedded font glyph programs.
+  // useSystemFonts: false — skip unreliable system-font lookup on Node.js.
+  disableFontFace: false,
+  useSystemFonts: false,
+  // Disable ImageBitmap/OffscreenCanvas decoding — incompatible with node-canvas drawImage.
+  isOffscreenCanvasSupported: false,
+  // NodeCanvasFactory — allows pdfjs to create intermediate canvases in Node.js
+  // (inline images, type-3 fonts, etc.) without calling document.createElement.
+  canvasFactory: new NodeCanvasFactory(),
 });
 
 const {
