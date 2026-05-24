@@ -138,6 +138,7 @@ export const ReaderPreferencesProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useReaderPreferences = () => {
   const ctx = useContext(ReaderPreferencesContext);
   if (!ctx) {

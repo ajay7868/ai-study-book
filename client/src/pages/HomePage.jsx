@@ -10,11 +10,13 @@ import Logo from '../components/common/Logo';
 import SEO from '../components/common/SEO';
 import SeoFaqSection from '../components/common/SeoFaqSection';
 import RecommendationCarousel from '../components/books/RecommendationCarousel';
+import BookStack3D from '../components/ui/BookStack3D';
+import SmartStudyingSection from '../components/home/SmartStudyingSection';
+import StudyOSSection from '../components/home/StudyOSSection';
 import { DEFAULT_SEO_KEYWORDS, getCategoryPath, SITE_URL } from '../utils/seo';
 import { getPublicSeoForPath, buildHomePageJsonLd } from '../utils/seoPublicMetadata';
 import {
-  FiArrowRight, FiBookOpen, FiCpu, FiHeadphones, FiEdit3,
-  FiTarget, FiUsers, FiTrendingUp, FiZap, FiStar, FiUnlock,
+  FiArrowRight, FiBookOpen, FiCpu, FiUsers, FiTrendingUp, FiStar, FiUnlock,
   FiChevronRight,
 } from 'react-icons/fi';
 
@@ -23,63 +25,6 @@ const STATS = [
   { label: 'Active Readers', value: '10K+', icon: FiUsers },
   { label: 'AI Study Tools', value: '8', icon: FiCpu },
   { label: 'Pages Read Daily', value: '50K+', icon: FiTrendingUp },
-];
-
-const FEATURES = [
-  {
-    icon: FiCpu,
-    title: 'AI Study Assistant',
-    desc: 'Ask questions, get summaries, quizzes & flashcards from any page — powered by AI.',
-    color: 'purple',
-    bg: 'bg-purple-50',
-    iconBg: 'bg-purple-100',
-    iconColor: 'text-purple-600',
-  },
-  {
-    icon: FiHeadphones,
-    title: 'Listen & Learn',
-    desc: 'Text-to-speech with multiple voices. Follow along as the book reads to you.',
-    color: 'green',
-    bg: 'bg-green-50',
-    iconBg: 'bg-green-100',
-    iconColor: 'text-green-600',
-  },
-  {
-    icon: FiEdit3,
-    title: 'Highlights & Notes',
-    desc: 'Highlight text in 5 colors, take notes, bookmark pages. All synced to your account.',
-    color: 'amber',
-    bg: 'bg-amber-50',
-    iconBg: 'bg-amber-100',
-    iconColor: 'text-amber-600',
-  },
-  {
-    icon: FiTarget,
-    title: 'Reading Challenges',
-    desc: 'Set goals, track streaks, earn badges. Build a daily reading habit like Duolingo.',
-    color: 'rose',
-    bg: 'bg-rose-50',
-    iconBg: 'bg-rose-100',
-    iconColor: 'text-rose-600',
-  },
-  {
-    icon: FiUsers,
-    title: 'Social Learning',
-    desc: 'Follow readers, share reading lists, join study groups. Learn together.',
-    color: 'blue',
-    bg: 'bg-blue-50',
-    iconBg: 'bg-blue-100',
-    iconColor: 'text-blue-600',
-  },
-  {
-    icon: FiZap,
-    title: 'AI Search',
-    desc: 'Search by mood — "something fun to read" or "help me prepare for exams".',
-    color: 'indigo',
-    bg: 'bg-indigo-50',
-    iconBg: 'bg-indigo-100',
-    iconColor: 'text-indigo-600',
-  },
 ];
 
 const HomePage = () => {
@@ -130,92 +75,83 @@ const HomePage = () => {
       />
 
       {/* ===== HERO ===== */}
-      <section className="relative overflow-hidden">
-        {/* Gradient background */}
-        <div className="absolute inset-0 bg-gradient-to-br from-indigo-600 via-blue-600 to-purple-700" />
+      <section className="relative overflow-hidden hero-mesh shimmer-overlay min-h-[78vh] flex flex-col">
+        <div className="absolute inset-0 grid-overlay opacity-30 pointer-events-none" aria-hidden="true" />
 
-        {/* Animated decorations */}
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute -top-20 -left-20 w-80 h-80 bg-white/5 rounded-full blur-2xl animate-pulse" />
-          <div className="absolute top-20 right-10 w-64 h-64 bg-purple-400/10 rounded-full blur-3xl" />
-          <div className="absolute bottom-10 left-1/3 w-96 h-96 bg-blue-400/10 rounded-full blur-3xl" />
-          {/* Floating dots */}
-          <div className="absolute top-1/4 right-1/4 w-2 h-2 bg-yellow-400 rounded-full opacity-60" />
-          <div className="absolute top-1/3 left-1/5 w-1.5 h-1.5 bg-white rounded-full opacity-40" />
-          <div className="absolute bottom-1/4 right-1/3 w-2.5 h-2.5 bg-amber-300 rounded-full opacity-50" />
-        </div>
+        <div className="relative flex-1 max-w-7xl mx-auto px-4 pt-12 pb-16 sm:pt-16 sm:pb-20 w-full">
+          <div className="grid lg:grid-cols-2 gap-8 lg:gap-6 items-center min-h-[60vh]">
+            {/* Left: copy */}
+            <div className="text-center lg:text-left order-2 lg:order-1">
+              <div className="flex justify-center lg:justify-start mb-6">
+                <Logo size="hero" dark />
+              </div>
 
-        <div className="relative max-w-7xl mx-auto px-4 pt-16 pb-20 sm:pt-24 sm:pb-28">
-          <div className="text-center max-w-3xl mx-auto">
-            {/* Logo */}
-            <div className="flex justify-center mb-8">
-              <Logo size="hero" dark />
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.08] mb-5 text-gradient-hero">
+                Padho. Samjho.{' '}
+                <span className="block sm:inline text-yellow-300" style={{ WebkitTextFillColor: '#fde68a' }}>
+                  Score Karo.
+                </span>
+              </h1>
+
+              <p className="text-base sm:text-lg text-white/75 mb-8 max-w-lg mx-auto lg:mx-0 leading-relaxed">
+                India's smartest ebook platform for college exam prep. Read textbooks with
+                <span className="text-white font-semibold"> AI study tools</span>,
+                highlights, notes, quizzes, flashcards, and progress tracking — all in your browser.
+              </p>
+
+              <div className="grid grid-cols-3 gap-2 max-w-lg mx-auto lg:mx-0 mb-7">
+                {['Read', 'Understand', 'Revise'].map((step, index) => (
+                  <div key={step} className="glass-panel-dark rounded-2xl p-3 text-center">
+                    <p className="text-[10px] text-indigo-200 font-bold">0{index + 1}</p>
+                    <p className="text-xs sm:text-sm text-white font-semibold">{step}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start mb-6">
+                <Link
+                  to={isAuthenticated ? '/dashboard' : '/books'}
+                  className="group inline-flex items-center justify-center gap-2 px-8 py-4 bg-white text-indigo-700 font-bold rounded-2xl hover:bg-indigo-50 transition-all shadow-2xl shadow-indigo-900/40 hover:-translate-y-1 text-sm sm:text-base neon-border"
+                >
+                  {isAuthenticated ? 'Open Dashboard' : 'Browse Books'}
+                  <FiArrowRight className="group-hover:translate-x-1 transition-transform" />
+                </Link>
+                <Link
+                  to="/books?isFree=true"
+                  className="inline-flex items-center justify-center gap-2 px-8 py-4 glass-panel-dark text-white font-semibold rounded-2xl hover:bg-white/15 transition-all text-sm sm:text-base"
+                >
+                  <FiUnlock /> Free Books
+                </Link>
+              </div>
+
+              <div className="flex items-center justify-center lg:justify-start gap-2 text-white/45 text-xs">
+                <FiStar className="text-yellow-400" />
+                <span>Trusted by 10,000+ college students across India</span>
+              </div>
             </div>
 
-            {/* Tagline */}
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-white leading-tight mb-4">
-              Padho. Samjho. <span className="text-yellow-300">Score Karo.</span>
-            </h1>
-
-            <p className="text-base sm:text-lg text-white/80 mb-8 max-w-xl mx-auto leading-relaxed">
-              India's smartest ebook and online book platform. Read textbooks with
-              <span className="text-white font-semibold"> AI study tools</span>,
-              highlights, notes, quizzes & flashcards — all in your browser.
-            </p>
-
-            {/* CTA buttons */}
-            <div className="flex flex-col sm:flex-row gap-3 justify-center mb-6">
-              <Link
-                to={isAuthenticated ? '/dashboard' : '/books'}
-                className="group inline-flex items-center justify-center gap-2 px-8 py-3.5 bg-white text-indigo-600 font-bold rounded-2xl hover:bg-indigo-50 transition-all shadow-xl shadow-black/10 text-sm sm:text-base"
-              >
-                {isAuthenticated ? 'Open Dashboard' : 'Browse Books'}
-                <FiArrowRight className="group-hover:translate-x-1 transition-transform" />
-              </Link>
-              <Link
-                to="/books?isFree=true"
-                className="inline-flex items-center justify-center gap-2 px-8 py-3.5 border-2 border-white/40 text-white font-semibold rounded-2xl hover:bg-white/10 transition-all text-sm sm:text-base"
-              >
-                <FiUnlock /> Free Books
-              </Link>
-            </div>
-
-            {/* Trust badge */}
-            <div className="flex items-center justify-center gap-2 text-white/50 text-xs">
-              <FiStar className="text-yellow-400" />
-              <span>Trusted by 10,000+ college students across India</span>
+            {/* Right: 3D book scene */}
+            <div className="order-1 lg:order-2 flex items-center justify-center">
+              <BookStack3D books={[...featuredBooks, ...freeBooks]} />
             </div>
           </div>
         </div>
 
         {/* Wave divider */}
-        <div className="absolute bottom-0 left-0 right-0">
+        <div className="relative mt-auto">
           <svg viewBox="0 0 1440 80" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full">
-            <path d="M0 80L60 68C120 56 240 32 360 24C480 16 600 24 720 32C840 40 960 48 1080 44C1200 40 1320 24 1380 16L1440 8V80H0Z" fill="white" />
+            <path d="M0 80L60 68C120 56 240 32 360 24C480 16 600 24 720 32C840 40 960 48 1080 44C1200 40 1320 24 1380 16L1440 8V80H0Z" fill="#070b14" />
           </svg>
         </div>
       </section>
 
-      {/* ===== STATS BAR ===== */}
-      <section className="py-8 sm:py-10">
-        <div className="max-w-5xl mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
-            {STATS.map(({ label, value, icon: Icon }) => (
-              <div key={label} className="text-center">
-                <div className="w-10 h-10 mx-auto mb-2 bg-indigo-50 rounded-xl flex items-center justify-center">
-                  <Icon className="text-indigo-600" />
-                </div>
-                <p className="text-2xl sm:text-3xl font-extrabold text-gray-900">{value}</p>
-                <p className="text-xs text-gray-500 mt-0.5">{label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <SmartStudyingSection />
+
+      <StudyOSSection />
 
       {/* ===== CONTINUE READING (authenticated) ===== */}
       {continueReading.length > 0 && (
-        <section className="py-8 bg-gradient-to-b from-white to-gray-50">
+        <section className="py-10 sm:py-12 bg-gradient-to-b from-white to-gray-50">
           <div className="max-w-7xl mx-auto px-4">
             <div className="flex items-center gap-3 mb-5">
               <div className="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center">
@@ -235,44 +171,12 @@ const HomePage = () => {
 
       {/* ===== AI RECOMMENDATIONS (authenticated) ===== */}
       {isAuthenticated && (
-        <section className="py-8 bg-gray-50">
+        <section className="py-10 sm:py-12 bg-white">
           <div className="max-w-7xl mx-auto px-4">
             <RecommendationCarousel />
           </div>
         </section>
       )}
-
-      {/* ===== FEATURES GRID ===== */}
-      <section className="py-16 sm:py-20 bg-white">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="text-center mb-12">
-            <span className="inline-block px-3 py-1 bg-indigo-50 text-indigo-600 text-xs font-semibold rounded-full mb-3">
-              WHY PEOPLE LOVE US
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-3">
-              Not just reading. <span className="text-indigo-600">Smart studying.</span>
-            </h2>
-            <p className="text-gray-500 max-w-lg mx-auto text-sm">
-              Every tool you need to read, understand, and score better — built right into the reader.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {FEATURES.map(({ icon: Icon, title, desc, bg, iconBg, iconColor }) => (
-              <div
-                key={title}
-                className={`${bg} rounded-2xl p-6 hover:shadow-lg transition-shadow border border-transparent hover:border-gray-200`}
-              >
-                <div className={`w-11 h-11 ${iconBg} rounded-xl flex items-center justify-center mb-4`}>
-                  <Icon className={`text-lg ${iconColor}`} />
-                </div>
-                <h3 className="font-bold text-gray-900 mb-1.5">{title}</h3>
-                <p className="text-sm text-gray-600 leading-relaxed">{desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ===== CATEGORIES ===== */}
       {categories.length > 0 && (
@@ -343,6 +247,32 @@ const HomePage = () => {
           </div>
         </section>
       )}
+
+      {/* ===== TRUST STATS ===== */}
+      <section className="py-10 sm:py-12 mesh-bg">
+        <div className="max-w-5xl mx-auto px-4">
+          <div className="text-center mb-6">
+            <span className="inline-block px-3 py-1 bg-white/70 text-indigo-600 text-xs font-bold rounded-full mb-2">
+              PLATFORM SNAPSHOT
+            </span>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900">Trusted study scale</h2>
+            <p className="text-sm text-gray-500 mt-2">
+              A growing study library with AI tools, progress tracking, and daily student activity.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 perspective-scene">
+            {STATS.map(({ label, value, icon: Icon }) => (
+              <div key={label} className="glass-panel depth-card rounded-2xl p-5 text-center">
+                <div className="w-11 h-11 mx-auto mb-3 bg-indigo-500/10 ring-1 ring-indigo-500/20 rounded-xl flex items-center justify-center">
+                  <Icon className="text-indigo-600 text-lg" />
+                </div>
+                <p className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{value}</p>
+                <p className="text-xs text-gray-500 mt-1">{label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* ===== CTA BANNER ===== */}
       {!isAuthenticated && (

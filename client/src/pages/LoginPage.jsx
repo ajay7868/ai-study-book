@@ -14,7 +14,7 @@ const LoginPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const returnUrl = searchParams.get('returnUrl') || '/';
-  const otpRefs = [useRef(), useRef(), useRef(), useRef(), useRef(), useRef()];
+  const otpRefs = useRef([]);
   const phoneRef = useRef();
 
   // Auto-focus phone input
@@ -24,7 +24,7 @@ const LoginPage = () => {
 
   // Auto-focus first OTP input
   useEffect(() => {
-    if (step === 'otp') otpRefs[0].current?.focus();
+    if (step === 'otp') otpRefs.current[0]?.focus();
   }, [step]);
 
   const handleSendOtp = async (e) => {
@@ -51,7 +51,7 @@ const LoginPage = () => {
 
     // Auto-advance to next input
     if (value && index < 5) {
-      otpRefs[index + 1].current?.focus();
+      otpRefs.current[index + 1]?.focus();
     }
 
     // Auto-submit when all 6 digits entered
@@ -62,7 +62,7 @@ const LoginPage = () => {
 
   const handleOtpKeyDown = (index, e) => {
     if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
-      otpRefs[index - 1].current?.focus();
+      otpRefs.current[index - 1]?.focus();
     }
   };
 
@@ -71,7 +71,7 @@ const LoginPage = () => {
     if (pasted.length === 6) {
       const digits = pasted.split('');
       setOtpDigits(digits);
-      otpRefs[5].current?.focus();
+      otpRefs.current[5]?.focus();
       submitOtp(pasted);
       e.preventDefault();
     }
@@ -86,7 +86,7 @@ const LoginPage = () => {
     } catch (err) {
       toast.error(err.response?.data?.message || 'Invalid OTP');
       setOtpDigits(['', '', '', '', '', '']);
-      otpRefs[0].current?.focus();
+      otpRefs.current[0]?.focus();
     } finally {
       setLoading(false);
     }
@@ -216,7 +216,9 @@ const LoginPage = () => {
                     {otpDigits.map((digit, i) => (
                       <input
                         key={i}
-                        ref={otpRefs[i]}
+                        ref={(node) => {
+                          otpRefs.current[i] = node;
+                        }}
                         type="text"
                         inputMode="numeric"
                         maxLength={1}

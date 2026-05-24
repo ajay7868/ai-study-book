@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getAdminReviews, moderateReview, adminDeleteReview } from '../../api/reviewApi';
 import { formatDate } from '../../utils/formatters';
 import StarRating from '../../components/books/StarRating';
@@ -14,7 +14,7 @@ const AdminReviewsPage = () => {
   const [pagination, setPagination] = useState({ page: 1, pages: 1 });
   const [filter, setFilter] = useState('');
 
-  const fetchReviews = async () => {
+  const fetchReviews = useCallback(async () => {
     setLoading(true);
     try {
       const params = { page };
@@ -28,11 +28,11 @@ const AdminReviewsPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter, page]);
 
   useEffect(() => {
     fetchReviews();
-  }, [page, filter]);
+  }, [fetchReviews]);
 
   const handleModerate = async (id, approve) => {
     try {

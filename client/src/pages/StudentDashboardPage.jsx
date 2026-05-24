@@ -1,30 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { FiArrowRight, FiBookOpen, FiCheckCircle, FiFileText, FiPlayCircle, FiAward } from 'react-icons/fi';
+import { FiArrowRight, FiBookOpen, FiCheckCircle, FiFileText, FiPlayCircle, FiAward, FiZap } from 'react-icons/fi';
 import { getStudentDashboard } from '../api/dashboardApi';
 import { getMyLoyalty } from '../api/loyaltyApi';
 import ReadingStats from '../components/profile/ReadingStats';
 import ReadingHeatmap from '../components/profile/ReadingHeatmap';
 import TasteProfile from '../components/profile/TasteProfile';
 import ReadingCalendar from '../components/profile/ReadingCalendar';
-
-const TONE_CLASSES = {
-  indigo: 'bg-indigo-50 text-indigo-600',
-  green: 'bg-green-50 text-green-600',
-  blue: 'bg-blue-50 text-blue-600',
-  amber: 'bg-amber-50 text-amber-600',
-};
-
-const StatCard = ({ icon: Icon, label, value, tone = 'indigo' }) => (
-  <div className="bg-white border border-gray-200 rounded-2xl p-4 sm:p-5">
-    <div className={`w-10 h-10 rounded-xl ${TONE_CLASSES[tone] || TONE_CLASSES.indigo} flex items-center justify-center mb-3`}>
-      <Icon className="text-lg" />
-    </div>
-    <p className="text-sm text-gray-500">{label}</p>
-    <p className="text-2xl font-bold text-gray-900 mt-1">{value}</p>
-  </div>
-);
+import GlassHero from '../components/ui/GlassHero';
+import DepthStatCard from '../components/ui/DepthStatCard';
+import SceneBackground from '../components/ui/SceneBackground';
+import Loader from '../components/common/Loader';
 
 const StudentDashboardPage = () => {
   const [loading, setLoading] = useState(true);
@@ -51,8 +38,9 @@ const StudentDashboardPage = () => {
 
   if (loading) {
     return (
-      <div className="max-w-6xl mx-auto px-4 py-10">
-        <div className="text-center text-gray-500">Loading dashboard...</div>
+      <div className="min-h-screen scene-dark">
+        <SceneBackground />
+        <Loader className="min-h-screen" />
       </div>
     );
   }
@@ -67,96 +55,111 @@ const StudentDashboardPage = () => {
   const nextAction = dashboard?.nextAction || { href: '/books', title: 'Pick your next book' };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-6xl mx-auto px-4 py-8">
-        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-3xl p-6 sm:p-8 text-white mb-8">
-          <p className="text-indigo-100 text-sm font-medium mb-2">Your reading command center</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold mb-2">Dashboard</h1>
-          <p className="text-white/85 text-sm sm:text-base mb-5">
-            Keep momentum with one focused next step for today.
-          </p>
-          <Link
-            to={nextAction.href}
-            className="inline-flex items-center gap-2 px-5 py-3 bg-white text-indigo-700 rounded-xl font-semibold hover:bg-indigo-50 transition-colors"
-          >
-            {nextAction.title}
-            <FiArrowRight />
-          </Link>
+    <div className="min-h-screen scene-dark immersive-shell relative">
+      <SceneBackground />
+
+      <div className="relative max-w-6xl mx-auto px-4 py-8 sm:py-10">
+        <GlassHero
+          eyebrow="Exam command center"
+          title="Your Dashboard"
+          description="One place for today's study goal, reading streak, saved notes, and your next move to score better."
+          actionHref={nextAction.href}
+          actionLabel={nextAction.title}
+        />
+
+        {/* Bento stats grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 perspective-scene">
+          <DepthStatCard icon={FiBookOpen} label="In progress" value={summary.booksInProgress} />
+          <DepthStatCard icon={FiCheckCircle} label="Completed" value={summary.completedBooks} tone="green" />
+          <DepthStatCard icon={FiPlayCircle} label="Pages read" value={summary.pagesRead} tone="blue" />
+          <DepthStatCard icon={FiFileText} label="Saved notes" value={summary.savedArtifacts} tone="amber" />
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <StatCard icon={FiBookOpen} label="Books in progress" value={summary.booksInProgress} />
-          <StatCard icon={FiCheckCircle} label="Completed books" value={summary.completedBooks} tone="green" />
-          <StatCard icon={FiPlayCircle} label="Pages read" value={summary.pagesRead} tone="blue" />
-          <StatCard icon={FiFileText} label="Saved artifacts" value={summary.savedArtifacts} tone="amber" />
-        </div>
-
-        <section className="bg-white border border-gray-200 rounded-2xl p-5 sm:p-6 mb-8">
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <FiAward className="text-lg" />
+        {/* Bento row: points + continue reading */}
+        <div className="grid lg:grid-cols-5 gap-4 mb-6">
+          <section className="lg:col-span-2 bento-card neon-border rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+            <div className="absolute -right-6 -top-6 w-28 h-28 bg-amber-500/20 rounded-full blur-2xl pointer-events-none" />
+            <div className="relative flex flex-col h-full justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-lg shadow-amber-500/40 shrink-0">
+                  <FiAward className="text-xl" />
+                </div>
+                <div>
+                  <h2 className="section-title text-lg">Pathshala Points</h2>
+                  <p className="text-muted text-sm">Redeem rewards — coming soon</p>
+                </div>
               </div>
               <div>
-                <h2 className="text-lg font-bold text-gray-900">Pathshala Points</h2>
-                <p className="text-sm text-gray-500">Redeem options are coming soon.</p>
+                <p className="text-5xl font-extrabold bg-gradient-to-r from-amber-300 to-orange-400 bg-clip-text text-transparent">
+                  {loyalty.points || 0}
+                </p>
+                <p className="text-muted text-xs mt-1">non-transferable</p>
               </div>
             </div>
-            <div className="text-right">
-              <p className="text-3xl font-extrabold text-amber-600">{loyalty.points || 0}</p>
-              <p className="text-xs text-gray-500">non-transferable</p>
-            </div>
-          </div>
-        </section>
+          </section>
 
-        <div className="mb-8">
-          <ReadingStats />
-          <ReadingHeatmap />
-          <TasteProfile />
-          <ReadingCalendar />
+          <section className="lg:col-span-3 bento-card neon-border rounded-2xl p-5 sm:p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                  <FiZap className="text-white" />
+                </div>
+                <h2 className="section-title text-lg">Continue reading</h2>
+              </div>
+              <Link to="/books" className="text-sm font-semibold text-indigo-300 hover:text-indigo-200 inline-flex items-center gap-1 group">
+                Browse
+                <FiArrowRight className="text-xs group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            </div>
+
+            {continueReading.length === 0 ? (
+              <p className="text-muted text-sm text-center py-6">No active books — start your first study session.</p>
+            ) : (
+              <div className="space-y-2">
+                {continueReading.slice(0, 3).map((item) => (
+                  <Link
+                    key={item.id}
+                    to={item.readHref}
+                    className="group flex items-center gap-4 p-3 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-indigo-400/30 transition-all"
+                  >
+                    <div className="w-10 h-14 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 shrink-0 shadow-lg flex items-center justify-center text-white text-xs font-bold">
+                      {item.progress}%
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="font-semibold text-white truncate group-hover:text-indigo-200 transition-colors text-sm">
+                        {item.title}
+                      </h3>
+                      <p className="text-muted text-xs">{item.author}</p>
+                      <div className="mt-2 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-indigo-400 to-violet-400 rounded-full progress-glow"
+                          style={{ width: `${item.progress}%` }}
+                        />
+                      </div>
+                    </div>
+                    <FiArrowRight className="text-white/30 group-hover:text-indigo-300 shrink-0 transition-colors" />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
 
-        <section className="bg-white border border-gray-200 rounded-2xl p-5 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg sm:text-xl font-bold text-gray-900">Continue reading</h2>
-            <Link to="/books" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">
-              Browse books
-            </Link>
+        {/* Analytics bento grid */}
+        <div className="grid md:grid-cols-2 gap-4 mb-6">
+          <div className="bento-section neon-border">
+            <ReadingStats dark />
           </div>
-
-          {continueReading.length === 0 ? (
-            <div className="text-sm text-gray-500 bg-gray-50 rounded-xl p-4">
-              No active books yet. Start your first study session now.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {continueReading.map((item) => (
-                <Link
-                  key={item.id}
-                  to={item.readHref}
-                  className="block border border-gray-200 rounded-xl p-4 hover:border-indigo-300 hover:bg-indigo-50/30 transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-semibold text-gray-900">{item.title}</h3>
-                      <p className="text-sm text-gray-500">{item.author}</p>
-                      <p className="text-xs text-gray-500 mt-1">
-                        Last page {item.lastPageRead} of {item.totalPages}
-                      </p>
-                    </div>
-                    <div className="text-right min-w-[92px]">
-                      <p className="text-lg font-bold text-indigo-700">{item.progress}%</p>
-                      <p className="text-xs text-gray-500">progress</p>
-                    </div>
-                  </div>
-                  <div className="mt-3 h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-indigo-600" style={{ width: `${item.progress}%` }} />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
+          <div className="bento-section neon-border">
+            <ReadingHeatmap dark />
+          </div>
+          <div className="bento-section neon-border">
+            <TasteProfile dark />
+          </div>
+          <div className="bento-section neon-border">
+            <ReadingCalendar dark />
+          </div>
+        </div>
       </div>
     </div>
   );

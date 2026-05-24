@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getAdminVendors, approveVendor, rejectVendor, suspendVendor, restoreVendor } from '../../api/vendorApi';
 import { formatDate } from '../../utils/formatters';
 import Loader from '../../components/common/Loader';
@@ -17,7 +17,7 @@ const AdminVendorsPage = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
 
-  const fetch = async () => {
+  const fetch = useCallback(async () => {
     setLoading(true);
     try {
       const params = {};
@@ -26,9 +26,9 @@ const AdminVendorsPage = () => {
       setVendors(res.data.data.vendors);
     } catch { toast.error('Failed to load vendors'); }
     finally { setLoading(false); }
-  };
+  }, [filter]);
 
-  useEffect(() => { fetch(); }, [filter]);
+  useEffect(() => { fetch(); }, [fetch]);
 
   const handleApprove = async (id) => {
     try { await approveVendor(id); toast.success('Vendor approved'); fetch(); }

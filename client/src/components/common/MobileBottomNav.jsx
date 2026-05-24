@@ -7,11 +7,12 @@ const MobileBottomNav = () => {
   const location = useLocation();
   const path = location.pathname;
 
-  // Hide on reader, admin, vendor, login pages
+  // Hide on reader and role-specific workspaces that have their own navigation.
   if (
     path.startsWith('/read/') ||
     path.startsWith('/admin') ||
     path.startsWith('/vendor') ||
+    path.startsWith('/teacher') ||
     path === '/login'
   ) {
     return null;

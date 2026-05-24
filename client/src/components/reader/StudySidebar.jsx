@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getBookmarks, toggleBookmark, deleteBookmark } from '../../api/bookmarkApi';
 import { getNotes, createNote, updateNote, deleteNote } from '../../api/noteApi';
 import { getHighlights, deleteHighlight } from '../../api/highlightApi';
@@ -37,33 +37,33 @@ const StudySidebar = ({ bookId, currentPage, onPageJump, isOpen, onClose }) => {
   const [editingNote, setEditingNote] = useState(null);
   const [editContent, setEditContent] = useState('');
 
+  const fetchBookmarks = useCallback(async () => {
+    try {
+      const res = await getBookmarks(bookId);
+      setBookmarks(res.data.data.bookmarks);
+    } catch { /* silent */ }
+  }, [bookId]);
+
+  const fetchNotes = useCallback(async () => {
+    try {
+      const res = await getNotes(bookId);
+      setNotes(res.data.data.notes);
+    } catch { /* silent */ }
+  }, [bookId]);
+
+  const fetchHighlights = useCallback(async () => {
+    try {
+      const res = await getHighlights(bookId);
+      setHighlights(res.data.data.highlights);
+    } catch { /* silent */ }
+  }, [bookId]);
+
   useEffect(() => {
     if (!isOpen) return;
     if (tab === 'bookmarks') fetchBookmarks();
     if (tab === 'notes') fetchNotes();
     if (tab === 'highlights') fetchHighlights();
-  }, [isOpen, tab, bookId]);
-
-  const fetchBookmarks = async () => {
-    try {
-      const res = await getBookmarks(bookId);
-      setBookmarks(res.data.data.bookmarks);
-    } catch { /* silent */ }
-  };
-
-  const fetchNotes = async () => {
-    try {
-      const res = await getNotes(bookId);
-      setNotes(res.data.data.notes);
-    } catch { /* silent */ }
-  };
-
-  const fetchHighlights = async () => {
-    try {
-      const res = await getHighlights(bookId);
-      setHighlights(res.data.data.highlights);
-    } catch { /* silent */ }
-  };
+  }, [isOpen, tab, fetchBookmarks, fetchNotes, fetchHighlights]);
 
   const handleToggleBookmark = async () => {
     try {

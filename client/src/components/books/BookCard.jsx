@@ -14,14 +14,14 @@ const BookCard = ({ book }) => {
   return (
     <Link
       to={getBookPath(book)}
-      className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow group"
+      className="glass-panel depth-card rounded-xl overflow-hidden group block"
     >
-      <div className="relative aspect-[3/4] bg-gray-100 overflow-hidden">
+      <div className="relative aspect-[3/4] bg-gray-100 overflow-hidden preserve-3d">
         {book.coverImage ? (
           <img
             src={`${BASE_URL}/uploads/${book.coverImage}`}
             alt={book.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            className="w-full h-full object-cover group-hover:scale-105 group-hover:-rotate-1 transition-all duration-500 ease-out"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-100 to-purple-100">

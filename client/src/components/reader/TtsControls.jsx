@@ -45,7 +45,7 @@ const TtsControls = ({ bookId, currentPage, isOpen, onClose: _onClose }) => {
   useEffect(() => {
     stop();
     setPageText('');
-  }, [currentPage]);
+  }, [currentPage, stop]);
 
   if (!isOpen) return null;
 

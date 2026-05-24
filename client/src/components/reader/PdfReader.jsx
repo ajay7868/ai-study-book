@@ -58,6 +58,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const sessionId = useRef(null);
   const heartbeatInterval = useRef(null);
   const pagesViewed = useRef(new Set());
+  const currentPageRef = useRef(initialPage);
   const { isAuthenticated } = useAuth();
 
   const { totalPages, accessiblePages, hasFullAccess, textDirection } = readerInfo;
@@ -140,18 +141,20 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         // Heartbeat every 60s
         heartbeatInterval.current = setInterval(() => {
           if (sessionId.current) {
-            sendHeartbeat(sessionId.current, currentPage).catch(() => {});
+            sendHeartbeat(sessionId.current, currentPageRef.current).catch(() => {});
           }
         }, 60000);
       } catch { /* silent */ }
     };
 
     initSession();
+    const sessionPagesViewed = pagesViewed.current;
 
     return () => {
       clearInterval(heartbeatInterval.current);
+      const viewedPages = [...sessionPagesViewed];
       if (sessionId.current) {
-        endSession(sessionId.current, [...pagesViewed.current]).catch(() => {});
+        endSession(sessionId.current, viewedPages).catch(() => {});
       }
     };
   }, [bookId, isAuthenticated]);
@@ -325,6 +328,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         if (myGen !== pageLoadGenRef.current) return;
 
         setCurrentPage(pageNum);
+        currentPageRef.current = pageNum;
         pagesViewed.current.add(pageNum);
         debouncedSaveProgress(pageNum);
         recordPageView(pageNum);
@@ -348,7 +352,6 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         if (myGen === pageLoadGenRef.current) setLoading(false);
       }
     },
-    // recordPageView is stable enough for analytics; omitting avoids loadPage changing every render
     [
       bookId,
       totalPages,
@@ -357,6 +360,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
       onPurchaseRequired,
       debouncedSaveProgress,
       readerDpr,
+      recordPageView,
     ]
   );
 

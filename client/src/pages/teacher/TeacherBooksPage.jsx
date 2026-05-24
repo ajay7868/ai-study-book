@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { getTeacherBooks, deleteTeacherBook, setTeacherBookVisibility } from '../../api/teacherApi';
 import Loader from '../../components/common/Loader';
@@ -15,16 +15,16 @@ const TeacherBooksPage = () => {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({});
 
-  const fetchBooks = async () => {
+  const fetchBooks = useCallback(async () => {
     try {
       const res = await getTeacherBooks({ page });
       setBooks(res.data.data.books);
       setPagination(res.data.data.pagination);
     } catch { toast.error('Failed to load books'); }
     finally { setLoading(false); }
-  };
+  }, [page]);
 
-  useEffect(() => { fetchBooks(); }, [page]);
+  useEffect(() => { fetchBooks(); }, [fetchBooks]);
 
   const handleDelete = async (id) => {
     if (!confirm('Delete this book?')) return;

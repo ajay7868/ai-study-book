@@ -40,9 +40,9 @@ const PurchaseHistoryPage = () => {
           {orders.map((order) => (
             <div
               key={order._id}
-              className="bg-white border border-gray-200 rounded-lg p-4 flex items-center justify-between"
+              className="bg-white border border-gray-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 min-w-0">
                 <div className="w-12 h-16 bg-gray-100 rounded overflow-hidden flex-shrink-0">
                   {order.book?.coverImage ? (
                     <img
@@ -56,17 +56,17 @@ const PurchaseHistoryPage = () => {
                     </div>
                   )}
                 </div>
-                <div>
-                  <h3 className="font-medium text-gray-900">{order.book?.title}</h3>
-                  <p className="text-sm text-gray-500">{order.book?.author}</p>
+                <div className="min-w-0">
+                  <h3 className="font-medium text-gray-900 truncate">{order.book?.title}</h3>
+                  <p className="text-sm text-gray-500 truncate">{order.book?.author}</p>
                   <p className="text-xs text-gray-400">{formatDate(order.paidAt)}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
+              <div className="flex items-center justify-between sm:justify-end gap-4">
                 <span className="font-semibold text-gray-900">{formatPrice(order.amount)}</span>
                 <Link
                   to={`/read/${order.book?.slug || order.book?._id}`}
-                  className="px-3 py-1.5 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700"
+                  className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700"
                 >
                   Read
                 </Link>

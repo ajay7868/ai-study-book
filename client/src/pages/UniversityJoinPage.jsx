@@ -26,14 +26,14 @@ const UniversityJoinPage = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-12">
+    <div className="max-w-md mx-auto px-4 py-8 sm:py-12">
       <SEO
         title="Join University"
         description="Join your university on StudyWithPathShala with an invite code to access private ebooks, textbooks, course books, notes, and study materials."
         url="/join-university"
         robots="noindex, follow"
       />
-      <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center">
+      <div className="bg-white border border-gray-200 rounded-2xl p-6 sm:p-8 text-center">
         <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <FiKey className="text-2xl text-indigo-600" />
         </div>

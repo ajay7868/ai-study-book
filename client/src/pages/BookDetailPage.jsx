@@ -8,6 +8,7 @@ import StarRating from '../components/books/StarRating';
 import ReviewSection from '../components/books/ReviewSection';
 import AuthorQASection from '../components/books/AuthorQASection';
 import BookGrid from '../components/books/BookGrid';
+import BookCover3D from '../components/books/BookCover3D';
 import Loader from '../components/common/Loader';
 import { formatPrice } from '../utils/formatters';
 import SEO from '../components/common/SEO';
@@ -15,10 +16,38 @@ import ShareButton from '../components/books/ShareButton';
 import { validateCoupon } from '../api/couponApi';
 import { buildAbsoluteUrl, DEFAULT_SEO_KEYWORDS, getBookPath, getCategoryPath, getPlainTextExcerpt } from '../utils/seo';
 import toast from 'react-hot-toast';
-import { FiBookOpen, FiUser, FiLayers, FiClock, FiEye, FiShield, FiArrowRight } from 'react-icons/fi';
+import {
+  FiBookOpen,
+  FiUser,
+  FiLayers,
+  FiClock,
+  FiEye,
+  FiShield,
+  FiArrowRight,
+  FiChevronRight,
+  FiCpu,
+  FiEdit3,
+  FiTarget,
+  FiSearch,
+  FiBookmark,
+} from 'react-icons/fi';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const BASE_URL = API_URL.replace('/api', '');
+
+const STUDY_TOOLS = [
+  { label: 'AI Summary', icon: FiCpu, tone: 'from-violet-500 to-purple-600' },
+  { label: 'Smart Notes', icon: FiEdit3, tone: 'from-emerald-500 to-teal-600' },
+  { label: 'Quiz Mode', icon: FiTarget, tone: 'from-orange-500 to-rose-600' },
+  { label: 'Page Search', icon: FiSearch, tone: 'from-sky-500 to-cyan-600' },
+  { label: 'Bookmarks', icon: FiBookmark, tone: 'from-indigo-500 to-blue-600' },
+];
+
+const TABS = [
+  { id: 'about', label: 'About' },
+  { id: 'reviews', label: 'Reviews' },
+  { id: 'qa', label: 'Q&A' },
+];
 
 const BookDetailPage = () => {
   const { slug } = useParams();
@@ -28,6 +57,7 @@ const BookDetailPage = () => {
   const [couponLoading, setCouponLoading] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('about');
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -37,7 +67,6 @@ const BookDetailPage = () => {
       const bookData = res.data.data.book;
       setBook(bookData);
 
-      // Fetch related books by same category
       if (bookData.category?._id) {
         getBooks({ category: bookData.category._id, limit: 4 })
           .then((r) => {
@@ -67,9 +96,10 @@ const BookDetailPage = () => {
   if (!book) return null;
 
   const canRead = book.isFree || book.isPurchased;
-  const readTime = Math.ceil(book.totalPages * 1.5); // ~1.5 min per page estimate
+  const readTime = Math.ceil(book.totalPages * 1.5);
   const finalPrice = appliedCoupon?.finalAmount ?? book.price;
   const bookPath = getBookPath(book);
+  const readPath = `/read/${book.slug || book._id}`;
   const seoDescription = getPlainTextExcerpt(
     book.description || `Read ${book.title} by ${book.author} on StudyWithPathShala with online preview, reviews, and study tools.`
   );
@@ -104,8 +134,111 @@ const BookDetailPage = () => {
     setCouponCode('');
   };
 
+  const renderPrimaryAction = () => {
+    if (!isAuthenticated) {
+      return (
+        <Link
+          to={`/login?returnUrl=${readPath}`}
+          className="flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-md shadow-indigo-200 hover:-translate-y-0.5"
+        >
+          <FiBookOpen /> Login to Read
+        </Link>
+      );
+    }
+
+    if (canRead) {
+      return (
+        <Link
+          to={readPath}
+          className="flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-md shadow-indigo-200 hover:-translate-y-0.5"
+        >
+          <FiBookOpen /> Read Now
+        </Link>
+      );
+    }
+
+    return (
+      <Link
+        to={readPath}
+        className="flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-3.5 border border-gray-300 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-all"
+      >
+        <FiEye /> Preview {book.previewPages} pages
+      </Link>
+    );
+  };
+
+  const renderPurchaseBlock = () => {
+    if (book.isFree || canRead) return null;
+
+    return (
+      <div className="book-purchase-glass rounded-2xl p-4 sm:p-5 mt-4">
+        <div className="mb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-gray-900">Buy this book</p>
+            <p className="text-xs text-gray-500">Apply a coupon before checkout</p>
+          </div>
+          <div className="text-left sm:text-right">
+            {appliedCoupon && appliedCoupon.discountAmount > 0 && (
+              <p className="text-xs text-gray-400 line-through">{formatPrice(book.price)}</p>
+            )}
+            <p className="text-xl font-bold text-gray-900">{formatPrice(finalPrice)}</p>
+          </div>
+        </div>
+
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row">
+          <label htmlFor="coupon-code" className="sr-only">Coupon Code</label>
+          <input
+            id="coupon-code"
+            name="couponCode"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            value={couponCode}
+            onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
+            placeholder="Coupon code…"
+            className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm uppercase tracking-[0.18em] text-gray-900 placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          />
+          {appliedCoupon ? (
+            <button
+              type="button"
+              onClick={handleRemoveCoupon}
+              className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Remove
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleApplyCoupon}
+              disabled={couponLoading}
+              className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {couponLoading ? 'Checking…' : 'Apply'}
+            </button>
+          )}
+        </div>
+
+        {appliedCoupon && (
+          <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+            {appliedCoupon.code} applied — save {formatPrice(appliedCoupon.discountAmount)}
+          </p>
+        )}
+
+        <PurchaseButton
+          book={book}
+          couponCode={appliedCoupon?.code}
+          priceOverride={finalPrice}
+          onPurchaseSuccess={async () => {
+            handleRemoveCoupon();
+            await fetchBook();
+          }}
+        />
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className={`min-h-screen bg-gray-50 ${!canRead && !book.isFree && isAuthenticated ? 'pb-28 md:pb-0' : ''}`}>
       <SEO
         title={`${book.title} by ${book.author}`}
         description={seoDescription}
@@ -141,235 +274,280 @@ const BookDetailPage = () => {
             {
               '@type': 'BreadcrumbList',
               itemListElement: [
-                {
-                  '@type': 'ListItem',
-                  position: 1,
-                  name: 'Home',
-                  item: buildAbsoluteUrl('/'),
-                },
-                {
-                  '@type': 'ListItem',
-                  position: 2,
-                  name: 'Books',
-                  item: buildAbsoluteUrl('/books'),
-                },
-                {
-                  '@type': 'ListItem',
-                  position: 3,
-                  name: book.title,
-                  item: buildAbsoluteUrl(bookPath),
-                },
+                { '@type': 'ListItem', position: 1, name: 'Home', item: buildAbsoluteUrl('/') },
+                { '@type': 'ListItem', position: 2, name: 'Books', item: buildAbsoluteUrl('/books') },
+                { '@type': 'ListItem', position: 3, name: book.title, item: buildAbsoluteUrl(bookPath) },
               ],
             },
           ],
         }}
       />
 
-      {/* Hero section with cover */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-6xl mx-auto px-4 py-8">
-          <div className="flex flex-col md:flex-row gap-8">
-            {/* Cover Image */}
-            <div className="shrink-0 mx-auto md:mx-0">
-              <div className="w-52 sm:w-60 aspect-[3/4] bg-gray-100 rounded-2xl overflow-hidden shadow-xl ring-1 ring-gray-200">
-                {book.coverImage ? (
-                  <img
-                    src={`${BASE_URL}/uploads/${book.coverImage}`}
-                    alt={book.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100">
-                    <span className="text-6xl font-bold text-indigo-300">
-                      {book.title.charAt(0)}
-                    </span>
-                  </div>
-                )}
-              </div>
+      {/* Hero */}
+      <section className="book-detail-hero border-b border-gray-200">
+        <div className="max-w-6xl mx-auto px-4 pt-5 pb-8 sm:pt-8 sm:pb-12">
+
+          {/* Breadcrumb */}
+          <nav className="flex items-center gap-1.5 text-xs text-gray-500 mb-5 overflow-x-auto pb-1 whitespace-nowrap" aria-label="Breadcrumb">
+            <Link to="/" className="hover:text-gray-800 transition-colors shrink-0">Home</Link>
+            <FiChevronRight className="shrink-0 text-gray-400" />
+            <Link to="/books" className="hover:text-gray-800 transition-colors shrink-0">Books</Link>
+            {book.category && (
+              <>
+                <FiChevronRight className="shrink-0 text-gray-400" />
+                <Link to={getCategoryPath(book.category)} className="hover:text-gray-800 transition-colors shrink-0">
+                  {book.category.name}
+                </Link>
+              </>
+            )}
+            <FiChevronRight className="shrink-0 text-gray-400" />
+            <span className="text-gray-700 truncate max-w-[140px]">{book.title}</span>
+          </nav>
+
+          {/* ── MOBILE layout: flat cover card + info stacked ── */}
+          <div className="flex flex-col items-center gap-5 sm:hidden">
+            {/* Cover — simple flat image card on mobile */}
+            <div className="w-40 shrink-0 rounded-2xl overflow-hidden shadow-2xl ring-1 ring-gray-200 aspect-[3/4]">
+              {book.coverImage ? (
+                <img
+                  src={`${BASE_URL}/uploads/${book.coverImage}`}
+                  alt={book.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100`}>
+                  <span className="text-5xl font-black text-indigo-300">{book.title.charAt(0)}</span>
+                </div>
+              )}
             </div>
 
-            {/* Details */}
-            <div className="flex-1 min-w-0">
-              {/* Category chip */}
+            {/* Info block — centered on mobile */}
+            <div className="w-full text-center">
               {book.category && (
-                <Link
-                  to={getCategoryPath(book.category)}
-                  className="inline-flex items-center gap-1 text-xs text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full font-medium hover:bg-indigo-100 transition-colors mb-3"
-                >
+                <Link to={getCategoryPath(book.category)} className="inline-flex items-center gap-1 text-xs text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full font-medium mb-2">
                   <FiLayers className="text-[10px]" /> {book.category.name}
                 </Link>
               )}
-
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 mb-2">{book.title}</h1>
-
-              <p className="text-base text-gray-500 flex items-center gap-2 mb-3">
-                <FiUser className="text-sm text-gray-400" /> {book.author}
+              <h1 className="text-2xl font-extrabold text-gray-900 mb-1 leading-tight">{book.title}</h1>
+              <p className="text-sm text-gray-500 flex items-center justify-center gap-1.5 mb-3">
+                <FiUser className="text-gray-400" /> {book.author}
               </p>
-
-              {/* Rating */}
               {book.totalReviews > 0 && (
-                <div className="flex items-center gap-2 mb-4">
-                  <StarRating rating={book.averageRating} size="md" />
-                  <span className="text-sm font-semibold text-gray-700">{book.averageRating.toFixed(1)}</span>
-                  <span className="text-sm text-gray-400">({book.totalReviews} reviews)</span>
+                <div className="flex items-center justify-center gap-1.5 mb-3">
+                  <StarRating rating={book.averageRating} size="sm" />
+                  <span className="text-xs font-semibold text-gray-700">{book.averageRating.toFixed(1)}</span>
+                  <span className="text-xs text-gray-400">({book.totalReviews})</span>
                 </div>
               )}
 
-              {/* Meta info chips */}
-              <div className="flex flex-wrap items-center gap-3 mb-5 text-xs text-gray-500">
-                <span className="flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
-                  <FiBookOpen className="text-[10px]" /> {book.totalPages} pages
-                </span>
-                <span className="flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
-                  <FiClock className="text-[10px]" /> ~{readTime} min read
-                </span>
-                {!book.isFree && !book.isPurchased && (
-                  <span className="flex items-center gap-1 bg-gray-100 px-2.5 py-1 rounded-full">
-                    <FiEye className="text-[10px]" /> {book.previewPages} pages preview
-                  </span>
-                )}
+              {/* Stats — 3 equal columns */}
+              <div className="grid grid-cols-3 gap-2 mb-4">
+                <div className="book-detail-stat rounded-xl px-2 py-2 text-center">
+                  <p className="text-[9px] uppercase tracking-wide text-gray-400 mb-0.5">Pages</p>
+                  <p className="text-xs font-bold text-gray-900">{book.totalPages}</p>
+                </div>
+                <div className="book-detail-stat rounded-xl px-2 py-2 text-center">
+                  <p className="text-[9px] uppercase tracking-wide text-gray-400 mb-0.5">~Min</p>
+                  <p className="text-xs font-bold text-gray-900">{readTime}</p>
+                </div>
+                <div className="book-detail-stat rounded-xl px-2 py-2 text-center">
+                  <p className="text-[9px] uppercase tracking-wide text-gray-400 mb-0.5">Access</p>
+                  <p className="text-xs font-bold text-gray-900">
+                    {book.isFree ? 'Free' : canRead ? 'Owned' : `${book.previewPages}p`}
+                  </p>
+                </div>
               </div>
 
-              {/* Price section */}
-              <div className="flex items-center gap-3 mb-6">
+              {/* Price row */}
+              <div className="flex items-center justify-center gap-3 mb-4">
                 {book.isFree ? (
-                  <span className="px-4 py-1.5 bg-green-100 text-green-700 font-bold rounded-full text-sm">
-                    Free
-                  </span>
+                  <span className="px-4 py-1.5 bg-emerald-100 text-emerald-700 font-bold rounded-full text-sm">Free</span>
                 ) : (
-                  <span className="text-3xl font-extrabold text-gray-900">
-                    {formatPrice(book.price)}
-                  </span>
+                  <span className="text-2xl font-extrabold text-gray-900">{formatPrice(book.price)}</span>
                 )}
                 {book.isPurchased && (
                   <span className="flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 text-xs font-semibold rounded-full">
                     <FiShield className="text-[10px]" /> Purchased
                   </span>
                 )}
-                {isAuthenticated && (
-                  <FavoriteButton bookId={book._id} isFavorited={book.isFavorited} />
-                )}
+                {isAuthenticated && <FavoriteButton bookId={book._id} isFavorited={book.isFavorited} />}
               </div>
 
-              {/* Action buttons */}
-              <div className="flex flex-col sm:flex-row gap-3">
-                {!isAuthenticated ? (
-                  <Link
-                    to={`/login?returnUrl=/read/${book.slug || book._id}`}
-                    className="flex items-center justify-center gap-2 px-7 py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-200"
-                  >
-                    <FiBookOpen /> Login to Read
-                  </Link>
-                ) : canRead ? (
-                  <Link
-                    to={`/read/${book.slug || book._id}`}
-                    className="flex items-center justify-center gap-2 px-7 py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-200"
-                  >
-                    <FiBookOpen /> Read Now
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      to={`/read/${book.slug || book._id}`}
-                      className="flex items-center justify-center gap-2 px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-xl hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 transition-colors"
-                    >
-                      <FiEye /> Preview
-                    </Link>
-                    <div className="flex-1 rounded-2xl border border-gray-200 bg-gray-50 p-4">
-                      <div className="mb-3 flex items-center justify-between gap-4">
-                        <div>
-                          <p className="text-sm font-semibold text-gray-900">Buy This Book</p>
-                          <p className="text-xs text-gray-500">Apply a coupon before checkout if you have one.</p>
-                        </div>
-                        <div className="text-right">
-                          {appliedCoupon && appliedCoupon.discountAmount > 0 && (
-                            <p className="text-xs text-gray-400 line-through">{formatPrice(book.price)}</p>
-                          )}
-                          <p className="text-lg font-bold text-gray-900">{formatPrice(finalPrice)}</p>
-                        </div>
-                      </div>
-
-                      <div className="mb-3 flex flex-col gap-2 sm:flex-row">
-                        <label htmlFor="coupon-code" className="sr-only">Coupon Code</label>
-                        <input
-                          id="coupon-code"
-                          name="couponCode"
-                          type="text"
-                          autoComplete="off"
-                          spellCheck={false}
-                          value={couponCode}
-                          onChange={(event) => setCouponCode(event.target.value.toUpperCase())}
-                          placeholder="Coupon code…"
-                          className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm uppercase tracking-[0.18em] text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                        />
-                        {appliedCoupon ? (
-                          <button
-                            type="button"
-                            onClick={handleRemoveCoupon}
-                            className="rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-                          >
-                            Remove
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={handleApplyCoupon}
-                            disabled={couponLoading}
-                            className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-50"
-                          >
-                            {couponLoading ? 'Checking…' : 'Apply Coupon'}
-                          </button>
-                        )}
-                      </div>
-
-                      {appliedCoupon && (
-                        <p className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-                          {appliedCoupon.code} applied. You save {formatPrice(appliedCoupon.discountAmount)}.
-                        </p>
-                      )}
-
-                      <PurchaseButton
-                        book={book}
-                        couponCode={appliedCoupon?.code}
-                        priceOverride={finalPrice}
-                        onPurchaseSuccess={async () => {
-                          handleRemoveCoupon();
-                          await fetchBook();
-                        }}
-                      />
-                    </div>
-                  </>
-                )}
+              {/* CTA */}
+              <div className="flex flex-col gap-2.5">
+                {renderPrimaryAction()}
                 <ShareButton book={book} />
+              </div>
+              {renderPurchaseBlock()}
+            </div>
+          </div>
+
+          {/* ── DESKTOP / TABLET layout: 3D cover + details side-by-side ── */}
+          <div className="hidden sm:grid lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+            {/* 3D Cover */}
+            <div className="sm:col-span-4 lg:col-span-5">
+              <BookCover3D
+                title={book.title}
+                author={book.author}
+                subtitle={book.category?.name}
+                coverImage={book.coverImage ? `${BASE_URL}/uploads/${book.coverImage}` : null}
+              />
+            </div>
+
+            {/* Details */}
+            <div className="sm:col-span-8 lg:col-span-7 text-left">
+              {book.category && (
+                <Link
+                  to={getCategoryPath(book.category)}
+                  className="inline-flex items-center gap-1 text-xs text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full font-medium hover:bg-indigo-100 transition-colors mb-3"
+                >
+                  <FiLayers className="text-[10px]" /> {book.category.name}
+                </Link>
+              )}
+
+              <h1 className="text-3xl lg:text-4xl font-extrabold text-gray-900 mb-2 leading-tight">{book.title}</h1>
+
+              <p className="text-base text-gray-500 flex items-center gap-2 mb-4">
+                <FiUser className="text-sm text-gray-400" /> {book.author}
+              </p>
+
+              {book.totalReviews > 0 && (
+                <div className="flex items-center gap-2 mb-5">
+                  <StarRating rating={book.averageRating} size="md" />
+                  <span className="text-sm font-semibold text-gray-800">{book.averageRating.toFixed(1)}</span>
+                  <span className="text-sm text-gray-500">({book.totalReviews} reviews)</span>
+                </div>
+              )}
+
+              {/* Stat chips */}
+              <div className="grid grid-cols-3 gap-2.5 mb-6">
+                <div className="book-detail-stat rounded-xl px-3 py-2.5">
+                  <p className="text-[10px] uppercase tracking-wide text-gray-500 mb-0.5">Pages</p>
+                  <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                    <FiBookOpen className="text-indigo-600" /> {book.totalPages}
+                  </p>
+                </div>
+                <div className="book-detail-stat rounded-xl px-3 py-2.5">
+                  <p className="text-[10px] uppercase tracking-wide text-gray-500 mb-0.5">Read time</p>
+                  <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                    <FiClock className="text-indigo-600" /> ~{readTime} min
+                  </p>
+                </div>
+                <div className="book-detail-stat rounded-xl px-3 py-2.5">
+                  <p className="text-[10px] uppercase tracking-wide text-gray-500 mb-0.5">Access</p>
+                  <p className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                    {book.isFree ? <>Free to read</> : canRead ? <><FiShield className="text-emerald-600" /> Owned</> : <><FiEye className="text-indigo-600" /> {book.previewPages}p</>}
+                  </p>
+                </div>
+              </div>
+
+              {/* Price + favorite */}
+              <div className="flex flex-wrap items-center gap-3 mb-5">
+                {book.isFree ? (
+                  <span className="px-4 py-1.5 bg-emerald-100 text-emerald-700 font-bold rounded-full text-sm border border-emerald-200">Free</span>
+                ) : (
+                  <span className="text-3xl font-extrabold text-gray-900">{formatPrice(book.price)}</span>
+                )}
+                {book.isPurchased && (
+                  <span className="flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 text-xs font-semibold rounded-full border border-blue-200">
+                    <FiShield className="text-[10px]" /> Purchased
+                  </span>
+                )}
+                {isAuthenticated && <FavoriteButton bookId={book._id} isFavorited={book.isFavorited} />}
+              </div>
+
+              <div className="flex flex-row gap-3">
+                {renderPrimaryAction()}
+                <ShareButton book={book} />
+              </div>
+
+              {renderPurchaseBlock()}
+
+              {/* Study tools */}
+              <div className="mt-6">
+                <p className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3">Included when you read</p>
+                <div className="flex flex-wrap gap-2">
+                  {STUDY_TOOLS.map(({ label, icon: Icon, tone }) => (
+                    <Link
+                      key={label}
+                      to={canRead || isAuthenticated ? readPath : `/login?returnUrl=${readPath}`}
+                      className="book-study-tool flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold text-gray-700"
+                    >
+                      <span className={`w-7 h-7 rounded-lg bg-gradient-to-br ${tone} flex items-center justify-center shrink-0`}>
+                        <Icon className="text-white text-sm" />
+                      </span>
+                      {label}
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
+
         </div>
-      </div>
+      </section>
 
-      {/* Content area */}
-      <div className="max-w-6xl mx-auto px-4 py-8 space-y-10">
-        {/* Description */}
-        {book.description && (
-          <section className="bg-white rounded-2xl border border-gray-200 p-6">
-            <h3 className="font-bold text-gray-900 mb-3 text-lg">About this book</h3>
-            <p className="text-gray-600 leading-relaxed whitespace-pre-line text-sm">
-              {book.description}
-            </p>
-          </section>
-        )}
+      {/* Tabbed content */}
+      <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+        <div className="sticky top-16 z-20 bg-gray-50/90 backdrop-blur-md py-2 -mx-4 px-4 sm:static sm:bg-transparent sm:backdrop-blur-none sm:p-0">
+          <div className="book-detail-tabs" role="tablist" aria-label="Book sections">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                className={`book-detail-tab ${activeTab === tab.id ? 'is-active' : ''}`}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {tab.label}
+                {tab.id === 'reviews' && book.totalReviews > 0 ? ` (${book.totalReviews})` : ''}
+              </button>
+            ))}
+          </div>
+        </div>
 
-        {/* Reviews */}
-        <section className="bg-white rounded-2xl border border-gray-200 p-6">
-          <ReviewSection bookId={book._id} />
-        </section>
+        <div role="tabpanel" className="book-detail-panel">
+          {activeTab === 'about' && (
+            <section className="glass-panel rounded-2xl border border-gray-200 p-6 sm:p-8">
+              <h2 className="font-bold text-gray-900 mb-4 text-lg">About this book</h2>
+              {book.description ? (
+                <p className="text-gray-600 leading-relaxed whitespace-pre-line text-sm sm:text-base">
+                  {book.description}
+                </p>
+              ) : (
+                <p className="text-gray-500 text-sm">No description available for this book yet.</p>
+              )}
 
-        {/* Author Q&A */}
-        <section className="bg-white rounded-2xl border border-gray-200 p-6">
-          <AuthorQASection bookId={book._id} />
-        </section>
+              <div className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {STUDY_TOOLS.map(({ label, icon: Icon, tone }) => (
+                  <div key={label} className="depth-card bento-card rounded-xl p-4 flex items-center gap-3">
+                    <span className={`w-10 h-10 rounded-xl bg-gradient-to-br ${tone} flex items-center justify-center shrink-0`}>
+                      <Icon className="text-white" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900">{label}</p>
+                      <p className="text-xs text-gray-500">Available in reader</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
-        {/* Related Books */}
+          {activeTab === 'reviews' && (
+            <section className="glass-panel rounded-2xl border border-gray-200 p-6 sm:p-8">
+              <ReviewSection bookId={book._id} />
+            </section>
+          )}
+
+          {activeTab === 'qa' && (
+            <section className="glass-panel rounded-2xl border border-gray-200 p-6 sm:p-8">
+              <AuthorQASection bookId={book._id} />
+            </section>
+          )}
+        </div>
+
         {relatedBooks.length > 0 && (
           <section>
             <div className="flex items-center justify-between mb-4">
@@ -386,14 +564,18 @@ const BookDetailPage = () => {
         )}
       </div>
 
-      {/* Mobile sticky buy bar */}
       {!canRead && !book.isFree && isAuthenticated && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 p-3 flex items-center justify-between gap-3 z-20 md:hidden safe-area-bottom">
-          <div>
-            <p className="text-lg font-extrabold text-gray-900">{formatPrice(book.price)}</p>
+        <div className="fixed bottom-14 left-0 right-0 bg-white border-t border-gray-200 p-3 flex items-center justify-between gap-3 z-50 md:hidden safe-area-bottom shadow-2xl">
+          <div className="min-w-0">
+            <p className="text-lg font-extrabold text-gray-900">{formatPrice(finalPrice)}</p>
             <p className="text-[10px] text-gray-500">{book.totalPages} pages</p>
           </div>
-          <PurchaseButton book={book} onPurchaseSuccess={fetchBook} />
+          <PurchaseButton
+            book={book}
+            couponCode={appliedCoupon?.code}
+            priceOverride={finalPrice}
+            onPurchaseSuccess={fetchBook}
+          />
         </div>
       )}
     </div>
