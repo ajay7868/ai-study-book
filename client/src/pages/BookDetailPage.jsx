@@ -13,6 +13,7 @@ import Loader from '../components/common/Loader';
 import { formatPrice } from '../utils/formatters';
 import SEO from '../components/common/SEO';
 import ShareButton from '../components/books/ShareButton';
+import OfflineDownloadButton from '../components/reader/OfflineDownloadButton';
 import { validateCoupon } from '../api/couponApi';
 import { buildAbsoluteUrl, DEFAULT_SEO_KEYWORDS, getBookPath, getCategoryPath, getPlainTextExcerpt } from '../utils/seo';
 import toast from 'react-hot-toast';
@@ -379,6 +380,12 @@ const BookDetailPage = () => {
                 <ShareButton book={book} />
               </div>
               {renderPurchaseBlock()}
+              {/* Offline download */}
+              {(book.isFree || canRead) && (
+                <div className="mt-3">
+                  <OfflineDownloadButton bookId={book._id} variant="detail" />
+                </div>
+              )}
             </div>
           </div>
 
@@ -462,6 +469,13 @@ const BookDetailPage = () => {
               </div>
 
               {renderPurchaseBlock()}
+
+              {/* Offline download */}
+              {(book.isFree || canRead) && (
+                <div className="mt-4">
+                  <OfflineDownloadButton bookId={book._id} variant="detail" />
+                </div>
+              )}
 
               {/* Study tools */}
               <div className="mt-6">

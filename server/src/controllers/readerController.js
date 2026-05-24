@@ -107,7 +107,7 @@ const getBookInfo = asyncHandler(async (req, res) => {
 const getOfflineManifest = asyncHandler(async (req, res) => {
   const { bookId } = req.params;
 
-  const book = await findBookBySlugOrId(bookId, 'totalPages isFree previewPages isPublished visibility university');
+  const book = await findBookBySlugOrId(bookId, 'title author totalPages isFree previewPages isPublished visibility university textDirection');
   if (!book || !book.isPublished) {
     throw new ApiError(404, 'Book not found');
   }
@@ -139,10 +139,24 @@ const getOfflineManifest = asyncHandler(async (req, res) => {
     });
   }
 
+  // bookMeta is saved to IndexedDB on the client so the reader can open fully offline
+  const bookMeta = {
+    bookId: bookIdStr,
+    title: book.title,
+    author: book.author,
+    totalPages: book.totalPages,
+    accessiblePages,
+    hasFullAccess,
+    textDirection: book.textDirection || 'ltr',
+    isFree: book.isFree,
+    savedAt: Date.now(),
+  };
+
   res.status(200).json(new ApiResponse(200, {
     bookId: bookIdStr,
     totalAccessiblePages: accessiblePages,
     pages,
+    bookMeta,
   }));
 });
 

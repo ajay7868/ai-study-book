@@ -21,6 +21,7 @@ import useReadingSpeed from '../../hooks/useReadingSpeed';
 import useTts from '../../hooks/useTts';
 import offlineManager from '../../utils/offlineManager';
 import { getClampedReaderDpr } from '../../utils/readerDpr';
+import { useOffline } from '../../context/OfflineContext';
 import { FiBookmark, FiEdit3, FiCpu, FiSettings, FiBook, FiVolume2, FiSearch } from 'react-icons/fi';
 
 const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) => {
@@ -50,6 +51,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const [readerDpr, setReaderDpr] = useState(() => getClampedReaderDpr());
   const { prefs, getCanvasFilter, themeBackground, fontSizeZoom, fontFamilyClass } = useReaderPreferences();
   const tts = useTts();
+  const { isOnline } = useOffline();
   const pageCache = useRef(new Map());
   /** Bumps on each loadPage start so overlapping async (e.g. React Strict Mode double effects) cannot revoke the active blob mid-decode. */
   const pageLoadGenRef = useRef(0);
@@ -441,9 +443,11 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         id: 'ai',
         icon: FiCpu,
         active: aiPanelOpen,
-        label: 'AI',
+        label: isOnline ? 'AI' : 'AI (offline)',
         tone: 'purple',
+        disabled: !isOnline,
         onClick: () => {
+          if (!isOnline) return;
           setAiPanelOpen(!aiPanelOpen);
           setSidebarOpen(false);
         },

@@ -7,21 +7,27 @@ const API_URL = import.meta.env.PROD && RAW_API_URL.startsWith('http://')
 
 class OfflineManager {
   /**
-   * Download all pages for a book into Cache API
+   * Download all pages for a book into Cache API and save metadata to IndexedDB.
    * @param {string} bookId
-   * @param {Array} pages - [{page, url}] from offline manifest
+   * @param {object} manifest - full offline manifest response (pages + bookMeta)
    * @param {function} onProgress - (downloaded, total) => void
-   * @returns {Promise<void>}
    */
-  async downloadBook(bookId, pages, onProgress) {
+  async downloadBook(bookId, manifest, onProgress) {
+    const { pages, bookMeta } = manifest;
     const cacheName = `${CACHE_PREFIX}${bookId}`;
     const cache = await caches.open(cacheName);
     const token = localStorage.getItem('token');
     const total = pages.length;
     let downloaded = 0;
 
-    // Download 3 pages concurrently
-    const concurrency = 3;
+    // Save book metadata to IndexedDB so the reader can open offline
+    if (bookMeta) {
+      const { saveBookMeta } = await import('./offlineQueue.js');
+      await saveBookMeta(bookId, bookMeta);
+    }
+
+    // Download 4 pages concurrently
+    const concurrency = 4;
     const queue = [...pages];
 
     const worker = async () => {
@@ -36,11 +42,10 @@ class OfflineManager {
           });
 
           if (response.ok) {
-            // Clone and store with a clean cache key
             await cache.put(item.url, response.clone());
           }
         } catch {
-          // Skip failed pages silently
+          // Skip failed pages silently — they can be loaded online later
         }
 
         downloaded++;
@@ -66,10 +71,12 @@ class OfflineManager {
   }
 
   /**
-   * Remove a cached book
+   * Remove a cached book (pages + metadata)
    */
   async removeBook(bookId) {
     const cacheName = `${CACHE_PREFIX}${bookId}`;
+    const { removeBookMeta } = await import('./offlineQueue.js');
+    await removeBookMeta(bookId);
     return caches.delete(cacheName);
   }
 
