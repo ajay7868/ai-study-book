@@ -102,9 +102,13 @@ const getDocumentParams = (data) => ({
   ...(cMapUrl ? { cMapUrl, cMapPacked: true } : {}),
   // standardFontDataUrl: substitute built-in font names (Helvetica, Times, etc.)
   ...(standardFontDataUrl ? { standardFontDataUrl } : {}),
-  // disableFontFace: false — allow pdfjs to load embedded font glyph programs.
-  // useSystemFonts: false — skip unreliable system-font lookup on Node.js.
-  disableFontFace: false,
+  // disableFontFace: TRUE — do NOT attempt to load embedded font face programs.
+  // In Node.js, pdfjs sets context.font to the embedded font name, but node-canvas
+  // has no way to register those dynamic font programs, so it fills every glyph
+  // bounding box with a solid black rectangle instead of drawing the character.
+  // With disableFontFace=true, pdfjs uses built-in glyph paths + standard font
+  // substitutes (Liberation/Foxit via standardFontDataUrl) → readable text.
+  disableFontFace: true,
   useSystemFonts: false,
   // Disable ImageBitmap/OffscreenCanvas decoding — incompatible with node-canvas drawImage.
   isOffscreenCanvasSupported: false,
