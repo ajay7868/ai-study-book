@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { getReviews, createReview } from '../../api/reviewApi';
 import { useAuth } from '../../context/AuthContext';
 import StarRating from './StarRating';
@@ -20,7 +20,7 @@ const ReviewSection = ({ bookId }) => {
   const [newText, setNewText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchReviews = async () => {
+  const fetchReviews = useCallback(async () => {
     try {
       const res = await getReviews(bookId, { page });
       setReviews(res.data.data.reviews);
@@ -30,11 +30,11 @@ const ReviewSection = ({ bookId }) => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [bookId, page]);
 
   useEffect(() => {
     fetchReviews();
-  }, [bookId, page]);
+  }, [fetchReviews]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

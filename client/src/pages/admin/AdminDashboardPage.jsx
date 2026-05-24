@@ -52,31 +52,49 @@ const AdminDashboardPage = () => {
       </div>
 
       {/* Recent Orders */}
-      <div className="bg-white border border-gray-200 rounded-xl p-6">
+      <div className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Recent Orders</h2>
         {recentOrders.length === 0 ? (
           <p className="text-gray-500 text-sm">No orders yet</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-gray-500 border-b">
-                <th className="pb-2">User</th>
-                <th className="pb-2">Book</th>
-                <th className="pb-2">Amount</th>
-                <th className="pb-2">Date</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
+          <>
+            <div className="md:hidden space-y-3">
               {recentOrders.map((order) => (
-                <tr key={order._id}>
-                  <td className="py-2">{order.user?.phone || 'N/A'}</td>
-                  <td className="py-2">{order.book?.title || 'N/A'}</td>
-                  <td className="py-2">{formatPrice(order.amount)}</td>
-                  <td className="py-2">{formatDate(order.paidAt)}</td>
-                </tr>
+                <div key={order._id} className="border border-gray-100 rounded-xl p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-gray-900 truncate">{order.book?.title || 'N/A'}</p>
+                      <p className="text-xs text-gray-500 truncate">{order.user?.phone || 'N/A'}</p>
+                    </div>
+                    <p className="font-semibold text-gray-900 shrink-0">{formatPrice(order.amount)}</p>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-2">{formatDate(order.paidAt)}</p>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm min-w-[560px]">
+                <thead>
+                  <tr className="text-left text-gray-500 border-b">
+                    <th className="pb-2">User</th>
+                    <th className="pb-2">Book</th>
+                    <th className="pb-2">Amount</th>
+                    <th className="pb-2">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {recentOrders.map((order) => (
+                    <tr key={order._id}>
+                      <td className="py-2">{order.user?.phone || 'N/A'}</td>
+                      <td className="py-2">{order.book?.title || 'N/A'}</td>
+                      <td className="py-2">{formatPrice(order.amount)}</td>
+                      <td className="py-2">{formatDate(order.paidAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>

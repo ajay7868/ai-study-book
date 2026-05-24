@@ -1,0 +1,1090 @@
+/* Immersive depth UI — aurora, 3D books, neon borders, bento surfaces */
+
+@layer utilities {
+  .perspective-scene {
+    perspective: 1400px;
+    perspective-origin: 50% 50%;
+  }
+
+  .preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  /* ---- Backgrounds ---- */
+  .scene-dark {
+    background-color: #070b14;
+    background-image:
+      radial-gradient(ellipse 90% 60% at 10% -10%, rgba(99, 102, 241, 0.45) 0%, transparent 55%),
+      radial-gradient(ellipse 70% 50% at 90% 10%, rgba(168, 85, 247, 0.35) 0%, transparent 50%),
+      radial-gradient(ellipse 60% 40% at 50% 100%, rgba(59, 130, 246, 0.25) 0%, transparent 55%),
+      linear-gradient(180deg, #070b14 0%, #0f172a 50%, #111827 100%);
+  }
+
+  .mesh-bg {
+    background-color: #eef2ff;
+    background-image:
+      radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.18) 0, transparent 45%),
+      radial-gradient(at 100% 0%, rgba(168, 85, 247, 0.14) 0, transparent 45%),
+      radial-gradient(at 50% 100%, rgba(59, 130, 246, 0.12) 0, transparent 50%);
+  }
+
+  .grid-overlay {
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 40%, black 20%, transparent 75%);
+  }
+
+  .hero-mesh {
+    background:
+      radial-gradient(ellipse 100% 80% at 0% 0%, rgba(129, 140, 248, 0.5) 0%, transparent 50%),
+      radial-gradient(ellipse 80% 60% at 100% 0%, rgba(192, 132, 252, 0.4) 0%, transparent 50%),
+      radial-gradient(ellipse 60% 50% at 50% 100%, rgba(56, 189, 248, 0.2) 0%, transparent 55%),
+      linear-gradient(160deg, #1e1b4b 0%, #312e81 35%, #1e3a8a 70%, #4c1d95 100%);
+  }
+
+  /* ---- Surfaces ---- */
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.9) inset,
+      0 12px 40px rgba(79, 70, 229, 0.1);
+  }
+
+  .glass-panel-light {
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 12px 40px rgba(79, 70, 229, 0.12);
+  }
+
+  .glass-panel-dark {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.12) inset,
+      0 20px 50px rgba(0, 0, 0, 0.35);
+  }
+
+  .neon-border {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .neon-border::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(129, 140, 248, 0.8), rgba(192, 132, 252, 0.6), rgba(56, 189, 248, 0.5));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .bento-card {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.06) inset,
+      0 16px 48px rgba(0, 0, 0, 0.4);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, border-color 0.3s ease;
+  }
+
+  .bento-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(129, 140, 248, 0.35);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.1) inset,
+      0 24px 60px rgba(79, 70, 229, 0.25);
+  }
+
+  .depth-card {
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  }
+
+  .depth-card:hover {
+    transform: translateY(-6px);
+  }
+
+  .text-glow {
+    text-shadow: 0 0 60px rgba(255, 255, 255, 0.4), 0 0 120px rgba(129, 140, 248, 0.3);
+  }
+
+  .text-gradient-hero {
+    background: linear-gradient(135deg, #fff 0%, #c7d2fe 40%, #fde68a 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .progress-glow {
+    box-shadow: 0 0 16px rgba(129, 140, 248, 0.7);
+  }
+
+  /* ---- 3D Book stack ---- */
+  .book-stage {
+    transform-style: preserve-3d;
+    transform: rotateX(var(--stage-rotate-x, 8deg)) rotateY(var(--stage-rotate-y, -18deg));
+    animation: book-stage-float 8s ease-in-out infinite;
+  }
+
+  .book-stage-interactive {
+    cursor: grab;
+    touch-action: manipulation;
+    animation: none;
+  }
+
+  .book-stage-interactive:active {
+    cursor: grabbing;
+  }
+
+  .book-stage-floor {
+    position: absolute;
+    left: 50%;
+    bottom: -8px;
+    width: 200px;
+    height: 200px;
+    margin-left: -100px;
+    transform: rotateX(90deg) translateZ(-40px);
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(99, 102, 241, 0.35) 0%, transparent 68%);
+    pointer-events: none;
+    filter: blur(2px);
+  }
+
+  .book-slide-set {
+    animation: book-stack-slide 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .book-3d-item {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 130px;
+    height: 185px;
+    margin-left: -65px;
+    margin-top: -92px;
+    transform-style: preserve-3d;
+    transform: translateX(var(--book-x, 0)) translateZ(var(--book-z, 0)) rotateY(var(--book-rotate-y, 0deg));
+    transition:
+      transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.4s ease,
+      opacity 0.4s ease;
+    z-index: calc(10 + var(--book-slot, 0));
+    outline: none;
+    cursor: pointer;
+  }
+
+  .book-3d-item:nth-child(1) { --book-slot: 2; }
+  .book-3d-item:nth-child(2) { --book-slot: 1; }
+  .book-3d-item:nth-child(3) { --book-slot: 0; }
+
+  .book-3d-item.is-hovered {
+    z-index: 40;
+    filter: brightness(1.08);
+  }
+
+  .book-3d-item.is-hovered,
+  .book-3d-item.is-focused {
+    --book-lift: 28px;
+    transform: translateX(var(--book-x, 0)) translateZ(calc(var(--book-z, 0) + var(--book-lift, 0)))
+      rotateY(var(--book-rotate-y, 0deg)) scale(1.04);
+  }
+
+  .book-3d-item.is-focused {
+    z-index: 50;
+    filter: brightness(1.12) drop-shadow(0 24px 48px rgba(99, 102, 241, 0.45));
+  }
+
+  .book-3d-item.is-dimmed {
+    opacity: 0.55;
+    filter: brightness(0.75) blur(0.5px);
+  }
+
+  .book-3d-tilt {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform 0.15s ease-out;
+  }
+
+  .book-3d {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    width: 130px;
+    height: 185px;
+    animation: book-item-breathe 5s ease-in-out infinite;
+    animation-delay: calc(var(--book-slot, 0) * 0.65s);
+  }
+
+  .book-3d-face {
+    position: absolute;
+    backface-visibility: hidden;
+  }
+
+  .book-3d-pages {
+    width: 126px;
+    height: 181px;
+    top: 2px;
+    left: 2px;
+    transform: translateZ(-12px);
+    background: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 55%, #cbd5e1 100%);
+    border-radius: 2px 6px 6px 2px;
+    box-shadow: -8px 0 20px rgba(0, 0, 0, 0.28);
+  }
+
+  .book-3d-pages-edge {
+    width: 8px;
+    height: 181px;
+    top: 2px;
+    left: 0;
+    transform: rotateY(-90deg) translateX(-4px);
+    transform-origin: right center;
+    background: repeating-linear-gradient(
+      180deg,
+      #f1f5f9 0px,
+      #f1f5f9 2px,
+      #e2e8f0 2px,
+      #e2e8f0 4px
+    );
+    border-radius: 2px 0 0 2px;
+  }
+
+  .book-3d-top {
+    width: 126px;
+    height: 14px;
+    top: 0;
+    left: 2px;
+    transform: rotateX(90deg) translateY(-7px);
+    transform-origin: bottom center;
+    background: linear-gradient(90deg, #e2e8f0, #f8fafc);
+    border-radius: 2px 2px 0 0;
+    opacity: 0.9;
+  }
+
+  .book-3d-spine {
+    width: 16px;
+    height: 185px;
+    left: 0;
+    top: 0;
+    transform-origin: right center;
+    transform: rotateY(-90deg) translateX(-8px);
+    border-radius: 4px 0 0 4px;
+    box-shadow: inset -2px 0 8px rgba(0, 0, 0, 0.35);
+  }
+
+  .book-3d-cover {
+    width: 130px;
+    height: 185px;
+    border-radius: 4px 8px 8px 4px;
+    overflow: hidden;
+    transform: translateZ(12px);
+    box-shadow:
+      0 28px 56px rgba(0, 0, 0, 0.5),
+      0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+    transition: transform 0.2s ease-out, box-shadow 0.35s ease;
+  }
+
+  .book-3d-item.is-hovered .book-3d-cover,
+  .book-3d-item.is-focused .book-3d-cover {
+    box-shadow:
+      0 36px 64px rgba(0, 0, 0, 0.55),
+      0 0 32px rgba(129, 140, 248, 0.35),
+      0 0 0 1px rgba(255, 255, 255, 0.2) inset;
+  }
+
+  .book-3d-cover-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.02);
+    transition: transform 0.25s ease-out;
+  }
+
+  .book-3d-cover-shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      165deg,
+      rgba(0, 0, 0, 0.15) 0%,
+      transparent 35%,
+      rgba(0, 0, 0, 0.55) 100%
+    );
+    pointer-events: none;
+  }
+
+  .book-3d-cover-shine {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 38%,
+      rgba(255, 255, 255, 0.22) 48%,
+      transparent 58%
+    );
+    transform: translateX(-120%);
+    animation: book-cover-shine 4s ease-in-out infinite;
+    animation-delay: calc(var(--book-slot, 0) * 0.8s);
+    pointer-events: none;
+  }
+
+  .book-3d-item.is-hovered .book-3d-cover-shine {
+    animation-duration: 2.2s;
+  }
+
+  .book-3d-cover-gloss {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 45%;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, transparent 100%);
+    pointer-events: none;
+  }
+
+  .book-3d-cover-content {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    padding: 0.875rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .book-3d-shadow {
+    width: 110px;
+    height: 24px;
+    left: 10px;
+    bottom: -18px;
+    transform: rotateX(90deg) translateZ(-8px);
+    background: radial-gradient(ellipse, rgba(0, 0, 0, 0.45) 0%, transparent 70%);
+    filter: blur(4px);
+    opacity: 0.7;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+
+  .book-3d-item.is-hovered .book-3d-shadow,
+  .book-3d-item.is-focused .book-3d-shadow {
+    opacity: 0.35;
+    transform: rotateX(90deg) translateZ(-20px) scale(0.85);
+  }
+
+  .book-3d-focus-ring {
+    position: absolute;
+    inset: -12px;
+    border-radius: 12px;
+    border: 2px solid rgba(129, 140, 248, 0.65);
+    box-shadow: 0 0 24px rgba(99, 102, 241, 0.5);
+    transform: translateZ(20px);
+    pointer-events: none;
+    animation: book-focus-pulse 2s ease-in-out infinite;
+  }
+
+  /* ---- Book detail 3D cover hero ---- */
+  .book-cover-hero-scene {
+    position: relative;
+    width: 100%;
+    max-width: 320px;
+    height: 380px;
+    margin-inline: auto;
+    cursor: grab;
+    touch-action: manipulation;
+  }
+
+  .book-cover-hero-glow {
+    position: absolute;
+    left: 50%;
+    bottom: 12%;
+    width: 220px;
+    height: 80px;
+    margin-left: -110px;
+    background: rgba(99, 102, 241, 0.2);
+    filter: blur(40px);
+    border-radius: 50%;
+    animation: pulse-glow 4s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .book-cover-hero-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--hero-rotate-x, 10deg)) rotateY(var(--hero-rotate-y, -16deg));
+    transition: transform 0.12s ease-out;
+    animation: book-cover-hero-float 7s ease-in-out infinite;
+  }
+
+  .book-cover-hero-scene:hover .book-cover-hero-stage {
+    animation: none;
+  }
+
+  .book-cover-hero-tilt {
+    transform-style: preserve-3d;
+    transition: transform 0.15s ease-out;
+  }
+
+  .book-cover-hero-book {
+    position: relative;
+    width: 200px;
+    height: 285px;
+    transform-style: preserve-3d;
+    animation: book-item-breathe 6s ease-in-out infinite;
+  }
+
+  .book-cover-hero-pages {
+    width: 194px;
+    height: 279px;
+    top: 3px;
+    left: 3px;
+    transform: translateZ(-14px);
+  }
+
+  .book-cover-hero-pages-edge {
+    width: 10px;
+    height: 279px;
+    top: 3px;
+  }
+
+  .book-cover-hero-top {
+    width: 194px;
+    height: 16px;
+    left: 3px;
+  }
+
+  .book-cover-hero-spine {
+    width: 20px;
+    height: 285px;
+    transform: rotateY(-90deg) translateX(-10px);
+  }
+
+  .book-cover-hero-cover {
+    width: 200px;
+    height: 285px;
+    transform: translateZ(16px);
+  }
+
+  .book-cover-hero-shadow {
+    width: 170px;
+    height: 30px;
+    left: 15px;
+    bottom: -24px;
+  }
+
+  .book-cover-hero-shine {
+    animation: book-cover-shine 3.5s ease-in-out infinite;
+  }
+
+  .book-cover-hero-image-shade {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      transparent 30%,
+      rgba(15, 23, 42, 0.12) 100%
+    );
+  }
+
+  /* ---- Book detail page ---- */
+  .book-detail-hero {
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 90% 70% at 10% 0%, rgba(199, 210, 254, 0.45) 0%, transparent 55%),
+      radial-gradient(ellipse 70% 60% at 95% 10%, rgba(186, 230, 253, 0.35) 0%, transparent 50%),
+      linear-gradient(180deg, #ffffff 0%, #f8fafc 55%, #f1f5f9 100%);
+  }
+
+  .book-detail-stat {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    box-shadow: 0 4px 16px rgba(79, 70, 229, 0.06);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .book-detail-stat:hover {
+    transform: translateY(-3px);
+    border-color: rgba(129, 140, 248, 0.35);
+    box-shadow: 0 8px 24px rgba(79, 70, 229, 0.12);
+  }
+
+  .book-study-tool {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .book-study-tool:hover {
+    transform: translateY(-2px);
+    border-color: rgba(129, 140, 248, 0.45);
+    box-shadow: 0 8px 20px rgba(99, 102, 241, 0.12);
+  }
+
+  .book-detail-study-scroll {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .book-detail-study-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .book-detail-study-scroll .book-study-tool {
+    flex-shrink: 0;
+  }
+
+  .book-detail-tabs {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .book-detail-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .book-detail-tab {
+    flex-shrink: 0;
+    padding: 0.625rem 1.125rem;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #64748b;
+    background: transparent;
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
+
+  .book-detail-tab:hover {
+    color: #334155;
+    background: #f1f5f9;
+  }
+
+  .book-detail-tab.is-active {
+    color: #fff;
+    background: linear-gradient(135deg, #4f46e5, #6366f1);
+    border-color: transparent;
+    box-shadow: 0 4px 16px rgba(79, 70, 229, 0.35);
+  }
+
+  .book-detail-panel {
+    animation: book-detail-panel-in 0.35s ease both;
+  }
+
+  .book-purchase-glass {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+  }
+
+  @media (max-width: 640px) {
+    /* On mobile: flatten the 3D angle so the cover stays inside the viewport */
+    .book-cover-hero-scene {
+      max-width: 200px;
+      height: 260px;
+      cursor: default;
+      overflow: visible;
+    }
+
+    .book-cover-hero-stage {
+      /* Flat angle on mobile — no perspective overflow */
+      transform: rotateX(4deg) rotateY(-6deg) !important;
+      animation: none !important;
+    }
+
+    .book-cover-hero-book {
+      width: 160px;
+      height: 228px;
+      animation: none;
+    }
+
+    .book-cover-hero-pages {
+      width: 155px;
+      height: 222px;
+      top: 3px;
+      left: 3px;
+    }
+
+    .book-cover-hero-pages-edge {
+      width: 8px;
+      height: 222px;
+      top: 3px;
+    }
+
+    .book-cover-hero-top {
+      width: 155px;
+      height: 12px;
+      left: 3px;
+    }
+
+    .book-cover-hero-spine {
+      width: 16px;
+      height: 228px;
+    }
+
+    .book-cover-hero-cover {
+      width: 160px;
+      height: 228px;
+      transform: translateZ(12px);
+    }
+
+    .book-cover-hero-shadow {
+      width: 130px;
+      left: 15px;
+    }
+
+    .book-cover-hero-glow {
+      width: 160px;
+      height: 60px;
+      margin-left: -80px;
+      background: rgba(99, 102, 241, 0.18);
+    }
+  }
+
+  .float-chip {
+    animation: chip-float 6s ease-in-out infinite;
+  }
+
+  /* Dark immersive shell (dashboard) */
+  .immersive-shell {
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .immersive-shell .section-title {
+    color: #fff;
+    font-weight: 700;
+  }
+
+  .immersive-shell .text-muted {
+    color: rgba(255, 255, 255, 0.45);
+  }
+
+  .immersive-shell .bento-section {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.02) 100%);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 1rem;
+    padding: 1.25rem;
+  }
+
+  /* ---- Smart studying 3D bento ---- */
+  .features-bento-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    transform: rotateX(6deg);
+    transform-origin: center top;
+  }
+
+  @media (min-width: 1024px) {
+    .features-bento-grid {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: auto auto auto;
+      gap: 1.25rem;
+    }
+  }
+
+  .feature-tile-3d {
+    transform: var(--tile-depth, translateZ(0));
+    animation: feature-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--tile-delay, 0s);
+  }
+
+  .feature-tile-inner {
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease;
+    will-change: transform;
+  }
+
+  .feature-header-3d {
+    transform: translateZ(60px) rotateX(-4deg);
+    animation: feature-header-float 6s ease-in-out infinite;
+  }
+
+  .feature-orbit-ring {
+    animation: orbit-spin 40s linear infinite;
+    transform: rotateX(72deg);
+  }
+
+  .feature-orbit-ring-reverse {
+    animation: orbit-spin-reverse 55s linear infinite;
+    transform: rotateX(72deg);
+  }
+
+  .feature-depth-chip {
+    animation: chip-float 5s ease-in-out infinite;
+    animation-delay: calc(var(--chip-i, 0) * 0.4s);
+    transform: translateZ(calc(10px + var(--chip-i, 0) * 8px));
+  }
+
+  .feature-mini-ui {
+    transform: rotateY(-12deg) rotateX(8deg) translateZ(20px);
+  }
+
+  /* ---- 3D orbit carousel (desktop) ---- */
+  .feature-carousel-scene {
+    position: relative;
+    min-height: 450px;
+    margin-inline: auto;
+    max-width: 900px;
+    --ring-rotation: 0deg;
+  }
+
+  .feature-carousel-hub {
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    transform: translate(-50%, -50%) translateZ(80px);
+    z-index: 20;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .feature-carousel-ring {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform: rotateY(var(--ring-rotation));
+  }
+
+  .feature-carousel-scene.is-focused .feature-carousel-ring {
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .feature-carousel-slot {
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    width: 220px;
+    margin-left: -110px;
+    margin-top: -80px;
+    transform-style: preserve-3d;
+    transform: rotateY(calc(var(--slot-i) * 60deg)) translateZ(255px);
+    transition: transform 0.5s ease;
+  }
+
+  .feature-carousel-slot.is-active {
+    transform: rotateY(calc(var(--slot-i) * 60deg)) translateZ(292px);
+  }
+
+  .feature-carousel-counter {
+    transform-style: preserve-3d;
+    transform: rotateY(calc(-1 * var(--ring-rotation) - var(--slot-i) * 60deg));
+  }
+
+  .feature-carousel-scene.is-focused .feature-carousel-counter {
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .feature-carousel-card .feature-tile-inner {
+    transition: transform 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+  }
+
+  .feature-carousel-card:hover .feature-tile-inner,
+  .feature-carousel-card.is-active .feature-tile-inner {
+    transform: scale(1.05);
+    border-color: rgba(129, 140, 248, 0.45);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.12) inset,
+      0 24px 60px rgba(99, 102, 241, 0.35);
+  }
+
+  .feature-carousel-card:focus-visible .feature-tile-inner {
+    outline: 2px solid rgba(129, 140, 248, 0.8);
+    outline-offset: 3px;
+  }
+
+  .feature-carousel-nav {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.5rem;
+    z-index: 30;
+    padding: 0.5rem 0.75rem;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(12px);
+  }
+
+  .feature-carousel-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    border: none;
+    padding: 0;
+    background: rgba(255, 255, 255, 0.25);
+    cursor: pointer;
+    transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .feature-carousel-dot:hover {
+    background: rgba(255, 255, 255, 0.5);
+    transform: scale(1.15);
+  }
+
+  .feature-carousel-dot.is-active {
+    background: linear-gradient(135deg, #818cf8, #a78bfa);
+    box-shadow: 0 0 12px rgba(129, 140, 248, 0.7);
+    transform: scale(1.25);
+  }
+
+  .feature-carousel-scene.is-hover-paused::after {
+    animation-play-state: paused;
+  }
+
+  .feature-carousel-scene::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    width: min(620px, 90%);
+    height: 430px;
+    transform: translate(-50%, -50%) rotateX(78deg);
+    border-radius: 50%;
+    border: 1px solid rgba(129, 140, 248, 0.2);
+    pointer-events: none;
+    box-shadow: 0 0 60px rgba(99, 102, 241, 0.08);
+  }
+
+  .feature-carousel-scene::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 43%;
+    width: min(480px, 72%);
+    height: 330px;
+    transform: translate(-50%, -50%) rotateX(78deg);
+    border-radius: 50%;
+    border: 1px dashed rgba(168, 85, 247, 0.15);
+    pointer-events: none;
+    animation: carousel-floor-spin 50s linear infinite;
+  }
+
+  .feature-carousel-scene.is-focused::after,
+  .feature-carousel-scene.is-hover-paused::after {
+    animation-play-state: paused;
+  }
+
+}
+
+@keyframes book-stage-float {
+  0%, 100% { transform: rotateX(8deg) rotateY(-18deg) translateY(0); }
+  50% { transform: rotateX(10deg) rotateY(-14deg) translateY(-14px); }
+}
+
+@keyframes book-stack-slide {
+  0% {
+    opacity: 0;
+    transform: translateX(70px) translateZ(-60px) rotateY(24deg) scale(0.92);
+    filter: blur(4px);
+  }
+  55% {
+    opacity: 1;
+    transform: translateX(-8px) translateZ(18px) rotateY(-4deg) scale(1.02);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) translateZ(0) rotateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes book-item-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes book-cover-shine {
+  0%, 72% { transform: translateX(-130%); }
+  100% { transform: translateX(130%); }
+}
+
+@keyframes book-focus-pulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+    border-color: rgba(129, 140, 248, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 32px rgba(99, 102, 241, 0.75);
+    border-color: rgba(165, 180, 252, 0.85);
+  }
+}
+
+@keyframes book-cover-hero-float {
+  0%, 100% { transform: rotateX(var(--hero-rotate-x, 10deg)) rotateY(var(--hero-rotate-y, -16deg)) translateY(0); }
+  50% { transform: rotateX(var(--hero-rotate-x, 10deg)) rotateY(var(--hero-rotate-y, -16deg)) translateY(-10px); }
+}
+
+@keyframes book-detail-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chip-float {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-10px) translateX(4px); }
+}
+
+@keyframes feature-rise {
+  from {
+    opacity: 0;
+    transform: var(--tile-depth, translateZ(0)) translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: var(--tile-depth, translateZ(0)) translateY(0);
+  }
+}
+
+@keyframes feature-header-float {
+  0%, 100% { transform: translateZ(60px) rotateX(-4deg) translateY(0); }
+  50% { transform: translateZ(80px) rotateX(-2deg) translateY(-8px); }
+}
+
+@keyframes orbit-spin {
+  from { transform: rotateX(72deg) rotateZ(0deg); }
+  to { transform: rotateX(72deg) rotateZ(360deg); }
+}
+
+@keyframes orbit-spin-reverse {
+  from { transform: rotateX(72deg) rotateZ(360deg); }
+  to { transform: rotateX(72deg) rotateZ(0deg); }
+}
+
+@keyframes carousel-floor-spin {
+  from { transform: translate(-50%, -50%) rotateX(78deg) rotateZ(0deg); }
+  to { transform: translate(-50%, -50%) rotateX(78deg) rotateZ(360deg); }
+}
+
+@keyframes aurora-shift {
+  0%, 100% { opacity: 0.5; transform: translate(0, 0) scale(1); }
+  33% { opacity: 0.7; transform: translate(3%, -2%) scale(1.05); }
+  66% { opacity: 0.6; transform: translate(-2%, 2%) scale(0.98); }
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-20px) translateX(8px); }
+}
+
+@keyframes float-medium {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-14px) rotate(3deg); }
+}
+
+@keyframes float-reverse {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(16px); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.08); }
+}
+
+@keyframes shimmer-slide {
+  0% { transform: translateX(-120%) skewX(-15deg); }
+  100% { transform: translateX(220%) skewX(-15deg); }
+}
+
+.animate-float-slow { animation: float-slow 7s ease-in-out infinite; }
+.animate-float-medium { animation: float-medium 5s ease-in-out infinite; }
+.animate-float-reverse { animation: float-reverse 6s ease-in-out infinite; }
+.animate-pulse-glow { animation: pulse-glow 4s ease-in-out infinite; }
+.animate-aurora { animation: aurora-shift 12s ease-in-out infinite; }
+
+.shimmer-overlay {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.12) 50%, transparent 65%);
+  animation: shimmer-slide 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-medium,
+  .animate-float-reverse,
+  .animate-pulse-glow,
+  .animate-aurora,
+  .book-stage,
+  .book-slide-set,
+  .book-3d,
+  .book-3d-cover-shine,
+  .book-3d-focus-ring,
+  .book-cover-hero-stage,
+  .book-cover-hero-book,
+  .book-cover-hero-shine,
+  .book-cover-hero-glow,
+  .book-detail-panel,
+  .float-chip,
+  .shimmer-overlay::after,
+  .feature-tile-3d,
+  .feature-header-3d,
+  .feature-orbit-ring,
+  .feature-orbit-ring-reverse,
+  .feature-depth-chip,
+  .feature-carousel-scene::after {
+    animation: none;
+  }
+
+  .depth-card:hover,
+  .bento-card:hover {
+    transform: none;
+  }
+
+  .features-bento-grid {
+    transform: none;
+  }
+}

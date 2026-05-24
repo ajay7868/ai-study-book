@@ -347,9 +347,9 @@ const ChallengesPage = () => {
             <p className="text-sm font-semibold text-gray-900 mb-2">Your groups</p>
             <div className="space-y-2">
               {groups.map((group) => (
-                <div key={group._id} className="flex items-center justify-between text-sm">
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-700">{group.name}</span>
+                <div key={group._id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-gray-700 truncate">{group.name}</span>
                     <span
                       className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
                         group.isPublic
@@ -360,14 +360,14 @@ const ChallengesPage = () => {
                       {group.isPublic ? 'Public' : 'Private'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-500">
+                  <div className="flex items-center justify-between sm:justify-end gap-2">
+                    <span className="text-gray-500 min-w-0 truncate">
                       Invite code: <span className="font-mono text-gray-700">{group.inviteCode}</span>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleCopyInviteCode(group.inviteCode)}
-                      className="px-2 py-1 rounded-md bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs"
+                      className="px-3 py-2 rounded-md bg-gray-100 text-gray-700 hover:bg-gray-200 text-xs shrink-0"
                     >
                       Copy
                     </button>

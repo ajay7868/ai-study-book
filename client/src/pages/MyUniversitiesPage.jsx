@@ -51,11 +51,11 @@ const MyUniversitiesPage = () => {
   if (loading) return <Loader />;
 
   return (
-    <div className="max-w-3xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+    <div className="max-w-3xl mx-auto px-4 py-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <h1 className="text-2xl font-bold text-gray-900">My Universities</h1>
         <Link to="/join-university"
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700">
           <FiPlus /> Join University
         </Link>
       </div>
@@ -72,19 +72,19 @@ const MyUniversitiesPage = () => {
         <div className="space-y-3">
           {universities.map((uni) => (
             <div key={uni.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-4 cursor-pointer hover:bg-gray-50"
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-4 cursor-pointer hover:bg-gray-50"
                 onClick={() => toggleUni(uni.id)}>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   {expandedUni === uni.id ? <FiChevronDown className="text-gray-400" /> : <FiChevronRight className="text-gray-400" />}
-                  <div>
-                    <p className="font-semibold text-gray-900">{uni.name}</p>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-gray-900 truncate">{uni.name}</p>
                     {uni.description && <p className="text-xs text-gray-500 mt-0.5">{uni.description}</p>}
                   </div>
                 </div>
-                <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto" onClick={(e) => e.stopPropagation()}>
                   <span className="text-xs text-gray-400">Joined {new Date(uni.joinedAt).toLocaleDateString()}</span>
                   <button onClick={() => handleLeave(uni.id)} title="Leave university"
-                    className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded"><FiLogOut /></button>
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-50 rounded"><FiLogOut /></button>
                 </div>
               </div>
 
@@ -108,13 +108,13 @@ const MyUniversitiesPage = () => {
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-gray-900 truncate">{book.title}</p>
                             <p className="text-xs text-gray-500">{book.author}</p>
-                            <div className="flex items-center gap-2 mt-1">
+                            <div className="flex flex-wrap items-center gap-2 mt-1">
                               {book.stream && <span className="text-xs bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded">{book.stream.name}</span>}
                               {book.semester && <span className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{book.semester.name}</span>}
                               {book.course && <span className="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">{book.course.name}</span>}
                             </div>
                           </div>
-                          <span className="text-xs text-gray-400">{book.totalPages} pages</span>
+                          <span className="hidden sm:inline text-xs text-gray-400">{book.totalPages} pages</span>
                         </Link>
                       ))}
                     </div>

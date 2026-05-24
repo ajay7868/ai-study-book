@@ -128,6 +128,10 @@ const Navbar = () => {
             {isAuthenticated && (
               <>
                 <div className="border-t border-gray-100 my-2" />
+                <div className="flex items-center justify-between px-4 py-2">
+                  <span className="text-sm font-medium text-gray-700">Notifications</span>
+                  <NotificationBell />
+                </div>
                 <MobileLink to="/dashboard" icon={FiTarget} isActive={location.pathname === '/dashboard'} onNavigate={closeMobile}>Dashboard</MobileLink>
                 <MobileLink to="/favorites" icon={FiHeart} isActive={location.pathname === '/favorites'} onNavigate={closeMobile}>Favorites</MobileLink>
                 <MobileLink to="/wishlist" icon={FiList} isActive={location.pathname === '/wishlist'} onNavigate={closeMobile}>Wishlist</MobileLink>
@@ -162,6 +166,10 @@ const Navbar = () => {
             {isAdmin && (
               <>
                 <div className="border-t border-gray-100 my-2" />
+                <div className="flex items-center justify-between px-4 py-2">
+                  <span className="text-sm font-medium text-gray-700">Notifications</span>
+                  <NotificationBell />
+                </div>
                 <MobileLink to="/admin" icon={FiGrid} isActive={location.pathname === '/admin'} onNavigate={closeMobile}>Admin Dashboard</MobileLink>
                 <button
                   onClick={handleLogout}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { deleteBook } from '../../api/bookApi';
 import { approveVendorBook, rejectVendorBook, restoreVendorBook } from '../../api/vendorApi';
@@ -21,7 +21,7 @@ const AdminBooksPage = () => {
   const [filter, setFilter] = useState(''); // '', 'pending', 'approved', 'rejected'
   const [vendorFilter, setVendorFilter] = useState(''); // '', 'true', 'false'
 
-  const fetchBooks = async () => {
+  const fetchBooks = useCallback(async () => {
     setLoading(true);
     try {
       const params = { page, limit: 20 };
@@ -34,11 +34,11 @@ const AdminBooksPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter, page, vendorFilter]);
 
   useEffect(() => {
     fetchBooks();
-  }, [page, filter, vendorFilter]);
+  }, [fetchBooks]);
 
   const handleDelete = async (id, title) => {
     if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return;

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { getVendorBooks, deleteVendorBook } from '../../api/vendorApi';
 import { getUniversityBooks, deleteUniversityBook, setBookVisibility } from '../../api/universityApi';
@@ -34,15 +34,15 @@ const VendorBooksPage = () => {
   }, []);
   const isUniversity = vendor.businessType === 'institution';
 
-  const fetch = async () => {
+  const fetch = useCallback(async () => {
     try {
       const res = isUniversity ? await getUniversityBooks() : await getVendorBooks();
       setBooks(res.data.data.books);
     } catch { toast.error('Failed to load books'); }
     finally { setLoading(false); }
-  };
+  }, [isUniversity]);
 
-  useEffect(() => { fetch(); }, []);
+  useEffect(() => { fetch(); }, [fetch]);
 
   const handleDelete = async (id, title) => {
     if (!window.confirm(`Delete "${title}"?`)) return;

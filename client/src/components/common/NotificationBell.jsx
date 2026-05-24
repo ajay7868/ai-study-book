@@ -84,7 +84,7 @@ const NotificationBell = () => {
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={handleOpen} className="relative p-2 text-gray-600 hover:text-indigo-600 rounded-md hover:bg-gray-50">
+      <button onClick={handleOpen} className="relative p-2 text-gray-600 hover:text-indigo-600 rounded-md hover:bg-gray-50 min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label="Notifications" aria-expanded={open}>
         <FiBell className="text-lg" />
         {unread > 0 && (
           <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
@@ -94,7 +94,7 @@ const NotificationBell = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-[480px] flex flex-col">
+        <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] max-w-96 bg-white border border-gray-200 rounded-xl shadow-xl z-50 max-h-[480px] flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
             <h3 className="font-semibold text-gray-900 text-sm">Notifications</h3>

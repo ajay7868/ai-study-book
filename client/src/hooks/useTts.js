@@ -41,6 +41,14 @@ const useTts = () => {
       .filter((s) => s.length > 0);
   };
 
+  const stop = useCallback(() => {
+    speechSynthesis.cancel();
+    setSpeaking(false);
+    setPaused(false);
+    setCurrentSentenceIndex(-1);
+    sentencesRef.current = [];
+  }, []);
+
   // Speak text with given voice/speed settings
   const speak = useCallback((text, { voiceURI = '', speed = 1.0, language = 'en-IN' } = {}) => {
     stop();
@@ -89,7 +97,7 @@ const useTts = () => {
     setSpeaking(true);
     setPaused(false);
     speakNext();
-  }, [voices]);
+  }, [stop, voices]);
 
   const pause = useCallback(() => {
     speechSynthesis.pause();
@@ -99,14 +107,6 @@ const useTts = () => {
   const resume = useCallback(() => {
     speechSynthesis.resume();
     setPaused(false);
-  }, []);
-
-  const stop = useCallback(() => {
-    speechSynthesis.cancel();
-    setSpeaking(false);
-    setPaused(false);
-    setCurrentSentenceIndex(-1);
-    sentencesRef.current = [];
   }, []);
 
   // Cleanup on unmount
