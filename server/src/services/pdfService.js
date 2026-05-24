@@ -11,22 +11,48 @@ const {
 } = require('canvas');
 
 // Polyfill browser globals that pdfjs-dist expects in Node.js (order: before pdfjs require).
-// Without Image, inline bitmaps in PDFs throw: TypeError: Image or Canvas expected (drawImage).
-if (typeof globalThis.DOMMatrix === 'undefined') {
-  globalThis.DOMMatrix = CanvasDOMMatrix;
-}
-if (typeof globalThis.Path2D === 'undefined') {
-  globalThis.Path2D = CanvasPath2D;
-}
-if (typeof globalThis.ImageData === 'undefined') {
-  globalThis.ImageData = CanvasImageData;
-}
-if (typeof globalThis.Image === 'undefined') {
-  globalThis.Image = CanvasImage;
-}
+// Always override — never guard with `typeof === 'undefined'`. If another package bound a
+// non-canvas Image/ImageData/DOMMatrix first, the guard would silently skip us and pdf.js
+// would still receive a non-canvas object, triggering "Image or Canvas expected".
+globalThis.DOMMatrix = CanvasDOMMatrix;
+globalThis.Path2D = CanvasPath2D;
+globalThis.ImageData = CanvasImageData;
+globalThis.Image = CanvasImage;
+
+// Disable browser-only image decoding paths that produce Web ImageBitmap/OffscreenCanvas
+// objects which node-canvas's drawImage does not accept.
+globalThis.createImageBitmap = undefined;
+globalThis.OffscreenCanvas = undefined;
 
 // Use pdfjs-dist v3 legacy build (CommonJS, Node.js compatible)
 const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
+
+/**
+ * Canvas factory for pdfjs running in Node.js.
+ * pdfjs creates intermediate canvases when rendering inline images, type-3 fonts,
+ * and other sub-operations. Without this factory it falls back to
+ * `document.createElement('canvas')` which doesn't exist in Node — causing
+ * "Image or Canvas expected" errors in drawImageAtIntegerCoords.
+ */
+class NodeCanvasFactory {
+  create(width, height) {
+    const canvas = createCanvas(Math.ceil(width), Math.ceil(height));
+    return { canvas, context: canvas.getContext('2d') };
+  }
+
+  reset(canvasAndContext, width, height) {
+    canvasAndContext.canvas.width = Math.ceil(width);
+    canvasAndContext.canvas.height = Math.ceil(height);
+  }
+
+  destroy(canvasAndContext) {
+    // Eagerly release memory — important under heavy concurrent load.
+    canvasAndContext.canvas.width = 0;
+    canvasAndContext.canvas.height = 0;
+    canvasAndContext.canvas = null;
+    canvasAndContext.context = null;
+  }
+}
 
 // Standard 14 fonts (Helvetica, etc.): required for text on many PDFs. On Node, pdf.js
 // defaults disableFontFace=true which skips glyphs and yields blank pages — see mozilla/pdf.js#10623.
@@ -42,12 +68,12 @@ const getDocumentParams = (data) => ({
   data,
   disableFontFace: false,
   useSystemFonts: true,
-  // Node 20+ may define global OffscreenCanvas. pdf.js then decodes some images
-  // (e.g. JPEG cover pages) to ImageBitmap via transferToImageBitmap(). node-canvas
-  // drawImage() only accepts Image, Canvas, or Buffer — not Web ImageBitmap — which
-  // throws "Image or Canvas expected" in paintInlineImageXObject. Always disable
-  // offscreen/ImageBitmap decoding for server-side rendering.
+  // Disable offscreen/ImageBitmap decoding paths — node-canvas drawImage() only
+  // accepts Image, Canvas, or Buffer, not Web ImageBitmap objects.
   isOffscreenCanvasSupported: false,
+  // Provide the Node-compatible canvas factory so pdfjs can create intermediate
+  // canvases for inline images, type-3 fonts, etc. without hitting document.createElement.
+  canvasFactory: new NodeCanvasFactory(),
   ...(standardFontDataUrl ? { standardFontDataUrl } : {}),
 });
 
@@ -203,6 +229,7 @@ const renderPage = async (pdfPath, pageNumber, bookId, options = {}) => {
       viewport,
       intent: 'print',
       background: '#ffffff',
+      canvasFactory: new NodeCanvasFactory(),
     }).promise;
 
     const encoded = encodeCanvasBuffer(canvas, format);
