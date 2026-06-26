@@ -10,19 +10,30 @@ const { AI, DISABLE_AI_QUOTA } = require('../utils/constants');
 const getToday = () => new Date().toISOString().split('T')[0];
 
 /**
- * Determine the user's AI tier based on subscription status.
+ * Determine the user's AI tier based on subscription status and trial.
  *
  * Tiers:
- *  - FREE:       No active subscription
+ *  - FREE:       No active subscription and no trial
  *  - SUBSCRIBED: Active platform subscription
  *  - PREMIUM_AI: Future premium AI add-on (check for flag on subscription plan)
+ *  - TRIAL:      Active trial period (gets SUBSCRIBED tier benefits)
  */
 const getUserTier = async (userId) => {
+  // Check for active trial first
+  const user = await require('../models/User').findById(userId, 'trial').lean();
+  
+  if (user?.trial?.startDate && user?.trial?.endDate) {
+    const now = new Date();
+    if (now >= user.trial.startDate && now <= user.trial.endDate) {
+      return 'SUBSCRIBED'; // Trial users get subscribed tier benefits
+    }
+  }
+
   const sub = await UserSubscription.findOne({
     user: userId,
     status: 'active',
     endDate: { $gt: new Date() },
-  }).populate('plan', 'features');
+  }).populate('plan', 'features').lean();
 
   if (!sub) return 'FREE';
 

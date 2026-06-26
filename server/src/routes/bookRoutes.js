@@ -7,6 +7,7 @@ const {
   updateBook,
   deleteBook,
   moodSearch,
+  getPublicStats,
 } = require('../controllers/bookController');
 const { authMiddleware, optionalAuth } = require('../middleware/authMiddleware');
 const { adminMiddleware } = require('../middleware/adminMiddleware');
@@ -25,6 +26,7 @@ const moodSearchLimiter = DISABLE_RATE_LIMITS ? (req, res, next) => next() : moo
 
 // Public routes (with optional auth for purchase/fav status)
 router.get('/', optionalAuth, getBooks);
+router.get('/public-stats', getPublicStats);
 router.post('/mood-search', authMiddleware, moodSearchLimiter, moodSearch);
 router.get('/:id', optionalAuth, getBookById);
 

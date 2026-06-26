@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getBooks } from '../api/bookApi';
+import { getBooks, getPublicStats } from '../api/bookApi';
 import { getCategories } from '../api/categoryApi';
 import { getContinueReading } from '../api/progressApi';
 import { useAuth } from '../context/AuthContext';
@@ -20,12 +20,12 @@ import {
   FiChevronRight,
 } from 'react-icons/fi';
 
-const STATS = [
-  { label: 'Books Available', value: '500+', icon: FiBookOpen },
-  { label: 'Active Readers', value: '10K+', icon: FiUsers },
-  { label: 'AI Study Tools', value: '8', icon: FiCpu },
-  { label: 'Pages Read Daily', value: '50K+', icon: FiTrendingUp },
-];
+const STAT_ICONS = {
+  books: FiBookOpen,
+  readers: FiUsers,
+  tools: FiCpu,
+  pages: FiTrendingUp,
+};
 
 const HomePage = () => {
   const [featuredBooks, setFeaturedBooks] = useState([]);
@@ -33,6 +33,12 @@ const HomePage = () => {
   const [continueReading, setContinueReading] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState([
+    { label: 'Books Available', value: '500+', icon: FiBookOpen },
+    { label: 'Active Readers', value: '10K+', icon: FiUsers },
+    { label: 'AI Study Tools', value: '8', icon: FiCpu },
+    { label: 'Pages Read Daily', value: '50K+', icon: FiTrendingUp },
+  ]);
   const { isAuthenticated, user } = useAuth();
 
   useEffect(() => {
@@ -52,6 +58,21 @@ const HomePage = () => {
         setCategories(results[2].data.data.categories);
         if (results[3]) {
           setContinueReading(results[3].data.data.books);
+        }
+
+        // Fetch dynamic stats
+        try {
+          const statsRes = await getPublicStats();
+          if (statsRes?.data?.data?.stats) {
+            const apiStats = statsRes.data.data.stats.map((s) => ({
+              label: s.label,
+              value: s.value,
+              icon: STAT_ICONS[s.key] || FiBookOpen,
+            }));
+            setStats(apiStats);
+          }
+        } catch {
+          // Fall back silently
         }
       } catch {
         // Silently handle
@@ -94,8 +115,8 @@ const HomePage = () => {
               </h1>
 
               <p className="text-base sm:text-lg text-white/75 mb-8 max-w-lg mx-auto lg:mx-0 leading-relaxed">
-                India's smartest ebook platform for college exam prep. Read textbooks with
-                <span className="text-white font-semibold"> AI study tools</span>,
+                India's smartest ebook platform for active learning. Read textbooks and literature with
+                <span className="text-white font-semibold"> AI tools</span>,
                 highlights, notes, quizzes, flashcards, and progress tracking — all in your browser.
               </p>
 
@@ -126,7 +147,7 @@ const HomePage = () => {
 
               <div className="flex items-center justify-center lg:justify-start gap-2 text-white/45 text-xs">
                 <FiStar className="text-yellow-400" />
-                <span>Trusted by 10,000+ college students across India</span>
+                <span>Trusted by 10,000+ active readers across India</span>
               </div>
             </div>
 
@@ -261,7 +282,7 @@ const HomePage = () => {
             </p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 perspective-scene">
-            {STATS.map(({ label, value, icon: Icon }) => (
+            {stats.map(({ label, value, icon: Icon }) => (
               <div key={label} className="glass-panel depth-card rounded-2xl p-5 text-center">
                 <div className="w-11 h-11 mx-auto mb-3 bg-indigo-500/10 ring-1 ring-indigo-500/20 rounded-xl flex items-center justify-center">
                   <Icon className="text-indigo-600 text-lg" />

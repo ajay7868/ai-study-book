@@ -156,14 +156,22 @@
     position: absolute;
     left: 50%;
     bottom: -8px;
-    width: 200px;
-    height: 200px;
-    margin-left: -100px;
-    transform: rotateX(90deg) translateZ(-40px);
+    width: 220px;
+    height: 220px;
+    margin-left: -110px;
+    transform: rotateX(90deg) translateZ(-45px);
     border-radius: 50%;
-    background: radial-gradient(ellipse, rgba(99, 102, 241, 0.35) 0%, transparent 68%);
+    background: radial-gradient(circle, rgba(99, 102, 241, 0.2) 0%, rgba(139, 92, 246, 0.3) 40%, transparent 70%);
+    border: 2px dashed rgba(129, 140, 248, 0.2);
     pointer-events: none;
-    filter: blur(2px);
+    filter: blur(1px);
+    transition: background 0.4s ease, border-color 0.4s ease, transform 0.4s ease;
+  }
+
+  .book-stage:hover .book-stage-floor {
+    background: radial-gradient(circle, rgba(99, 102, 241, 0.3) 0%, rgba(139, 92, 246, 0.45) 45%, transparent 70%);
+    border-color: rgba(129, 140, 248, 0.55);
+    transform: rotateX(90deg) translateZ(-45px) scale(1.08);
   }
 
   .book-slide-set {

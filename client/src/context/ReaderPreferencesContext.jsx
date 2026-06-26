@@ -33,7 +33,7 @@ const LOCAL_STORAGE_KEY = 'readerPreferences';
 
 const DEFAULT_PREFS = {
   readerTheme: 'light',
-  fontSize: 'xlarge',
+  fontSize: 'large',
   fontFamily: 'default',
   brightness: 100,
   ttsVoice: '',
@@ -123,7 +123,7 @@ export const ReaderPreferencesProvider = ({ children }) => {
     updatePref,
     loaded,
     getCanvasFilter,
-    themeBackground: THEME_BACKGROUNDS[prefs.readerTheme] || THEME_BACKGROUNDS.dark,
+    themeBackground: THEME_BACKGROUNDS[prefs.readerTheme] || THEME_BACKGROUNDS.light,
     fontSizeZoom: FONT_SIZE_ZOOM[prefs.fontSize] || 1.0,
     fontFamilyClass: FONT_FAMILY_CLASS[prefs.fontFamily] || '',
     THEME_FILTERS,

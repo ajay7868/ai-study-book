@@ -35,7 +35,7 @@ const sendOtpSms = async (phone, otp) => {
 
   try {
     await twilioClient.messages.create({
-      body: `Your StudyWithPathShala verification code is: ${otp}. Valid for 5 minutes.`,
+      body: `Your verification code is: ${otp}. Valid for 5 minutes.`,
       from: process.env.TWILIO_PHONE_NUMBER,
       to: phone,
     });

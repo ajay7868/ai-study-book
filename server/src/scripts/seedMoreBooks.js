@@ -234,38 +234,122 @@ function downloadFile(url, destPath) {
   });
 }
 
+// ====== GUTENBERG TEXT CLEANER ======
+function cleanGutenbergText(text) {
+  const startMarkers = [
+    '*** START OF THIS PROJECT GUTENBERG EBOOK',
+    '*** START OF THE PROJECT GUTENBERG EBOOK',
+    '***START OF THE PROJECT GUTENBERG EBOOK',
+    '***START OF THIS PROJECT GUTENBERG EBOOK'
+  ];
+  let startIdx = 0;
+  for (const marker of startMarkers) {
+    const idx = text.indexOf(marker);
+    if (idx !== -1) {
+      const endOfLine = text.indexOf('\n', idx);
+      startIdx = endOfLine !== -1 ? endOfLine + 1 : idx + marker.length;
+      break;
+    }
+  }
+
+  const endMarkers = [
+    '*** END OF THIS PROJECT GUTENBERG EBOOK',
+    '*** END OF THE PROJECT GUTENBERG EBOOK',
+    '***END OF THE PROJECT GUTENBERG EBOOK',
+    '***END OF THIS PROJECT GUTENBERG EBOOK'
+  ];
+  let endIdx = text.length;
+  for (const marker of endMarkers) {
+    const idx = text.indexOf(marker);
+    if (idx !== -1) {
+      endIdx = idx;
+      break;
+    }
+  }
+
+  let content = text.slice(startIdx, endIdx).trim();
+  const rawParagraphs = content.split(/\r?\n\r?\n/);
+  const cleanParagraphs = [];
+
+  for (const p of rawParagraphs) {
+    const trimmed = p.trim();
+    if (!trimmed) continue;
+    const merged = trimmed.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ');
+    cleanParagraphs.push(merged);
+  }
+
+  return cleanParagraphs;
+}
+
 // ====== CREATE PDF FROM TEXT ======
 async function createPdfFromText(text, outputPath, title, author) {
   const PDFDocument = require('pdfkit');
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margins: { top: 60, bottom: 60, left: 50, right: 50 }, info: { Title: title, Author: author } });
+    const doc = new PDFDocument({ 
+      size: 'A4', 
+      margins: { top: 70, bottom: 70, left: 60, right: 60 }, 
+      bufferPages: true, // Buffer all pages in memory
+      info: { Title: title, Author: author } 
+    });
     const stream = fs.createWriteStream(outputPath);
     doc.pipe(stream);
 
-    doc.fontSize(28).font('Helvetica-Bold').text(title, { align: 'center' });
-    doc.moveDown(1);
-    doc.fontSize(16).font('Helvetica').fillColor('#666').text(`by ${author}`, { align: 'center' });
-    doc.moveDown(2);
-    doc.fontSize(10).fillColor('#999').text('Available free on StudyWithPathShala', { align: 'center' });
+    // Title page
+    doc.fontSize(32).font('Helvetica-Bold').fillColor('#1e293b').text(title, { align: 'center' });
+    doc.moveDown(1.5);
+    doc.fontSize(18).font('Helvetica').fillColor('#475569').text(`by ${author}`, { align: 'center' });
+    doc.moveDown(3);
+    doc.fontSize(11).fillColor('#94a3b8').text('Available free on StudyWithPathShala', { align: 'center' });
     doc.addPage();
 
-    const lines = text.split('\n').filter((l) => l.trim());
-    doc.fontSize(11).font('Helvetica').fillColor('#333');
+    const paragraphs = cleanGutenbergText(text);
+    doc.fontSize(11).font('Helvetica').fillColor('#0f172a');
+    
     let count = 0;
-    for (const line of lines) {
-      if (count > 5000) break;
-      const t = line.trim();
+    for (const p of paragraphs) {
+      if (count > 2500) break; // Cap at comfortable length (~120 pages) for performance
+      
+      const t = p.trim();
       if (!t) continue;
-      if (t === t.toUpperCase() && t.length < 60 && t.length > 3) {
-        doc.moveDown(0.5);
-        doc.fontSize(14).font('Helvetica-Bold').text(t);
-        doc.fontSize(11).font('Helvetica');
-        doc.moveDown(0.3);
+      
+      if (
+        (t.toUpperCase() === t && t.length < 60 && t.length > 3) || 
+        t.startsWith('CHAPTER ') || 
+        t.startsWith('Chapter ')
+      ) {
+        doc.addPage();
+        doc.moveDown(2);
+        doc.fontSize(18).font('Helvetica-Bold').fillColor('#1e293b').text(t, { align: 'center' });
+        doc.fontSize(11).font('Helvetica').fillColor('#0f172a');
+        doc.moveDown(1.5);
       } else {
-        doc.text(t, { lineGap: 3 });
+        doc.text(t, { 
+          lineGap: 4, 
+          paragraphGap: 10,
+          align: 'justify' 
+        });
       }
       count++;
-      if (doc.y > 700) doc.addPage();
+    }
+
+    // Add running headers and footers to all pages except the title page
+    const range = doc.bufferedPageRange();
+    for (let i = 1; i < range.count; i++) {
+      doc.switchToPage(i);
+      
+      doc.save();
+      // Disable auto page break while rendering header/footer if supported
+      if (doc.page && doc.page.options) {
+        doc.page.options.autoPageBreak = false;
+      }
+      
+      const pageHeight = (doc.page && doc.page.height) || 841.89;
+
+      doc.fontSize(9).font('Helvetica-Oblique').fillColor('#64748b');
+      doc.text(title, 60, 40, { align: 'left' });
+      doc.text(`Page ${i + 1}`, 60, pageHeight - 50, { align: 'right' });
+      
+      doc.restore();
     }
 
     doc.end();
@@ -289,6 +373,30 @@ async function main() {
     await connectForScript();
 
     // Build category map
+    const CATEGORIES_TO_SEED = [
+      { name: 'Fiction', description: 'Novels, short stories, and literary fiction' },
+      { name: 'Science', description: 'Physics, chemistry, biology, and natural sciences' },
+      { name: 'Mathematics', description: 'Algebra, calculus, statistics, and geometry' },
+      { name: 'History', description: 'World history, civilizations, and historical events' },
+      { name: 'Philosophy', description: 'Ethics, logic, metaphysics, and great thinkers' },
+      { name: 'Self Help', description: 'Personal development, productivity, and motivation' },
+      { name: 'Technology', description: 'Programming, computer science, and engineering' },
+      { name: 'Economics', description: 'Microeconomics, macroeconomics, and finance' },
+      { name: 'Psychology', description: 'Human behavior, mental health, and cognitive science' },
+      { name: 'Literature', description: 'Poetry, drama, essays, and classic literature' },
+      { name: 'Political Science', description: 'Government, politics, and international relations' },
+      { name: 'Art & Culture', description: 'Visual arts, music, architecture, and culture' },
+    ];
+
+    for (const cat of CATEGORIES_TO_SEED) {
+      let existing = await Category.findOne({ name: cat.name });
+      if (!existing) {
+        try {
+          await Category.create(cat);
+        } catch (_) {}
+      }
+    }
+
     const categories = await Category.find({});
     const categoryMap = {};
     categories.forEach((c) => { categoryMap[c.name] = c._id; });
@@ -318,8 +426,8 @@ async function main() {
       const bd = MORE_BOOKS[i];
       const progress = `[${i + 1}/${MORE_BOOKS.length}]`;
 
-      const existing = await Book.findOne({ title: bd.title, author: bd.author });
-      if (existing) { console.log(`  ${progress} [skip] "${bd.title}"`); skipped++; continue; }
+      // Force recreate to apply the new high-quality PDF layout
+      await Book.deleteMany({ title: bd.title, author: bd.author });
 
       if (!categoryMap[bd.category]) { console.log(`  ${progress} [skip] No category: ${bd.category}`); failed++; continue; }
 

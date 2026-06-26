@@ -200,7 +200,32 @@ const deletePlan = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, null, 'Plan deactivated'));
 });
 
+// ============ TRIAL ============
+
+// @desc    Start 7-day free trial
+// @route   POST /api/subscriptions/trial/start
+const startTrial = asyncHandler(async (req, res) => {
+  const { initiateTrial } = require('../services/trialService');
+
+  const trialInfo = await initiateTrial(req.user.id);
+  res.status(201).json(
+    new ApiResponse(201, { trial: trialInfo }, 'Free trial started! Enjoy 7 days of premium access.')
+  );
+});
+
+// @desc    Get trial status
+// @route   GET /api/subscriptions/trial/status
+const getTrialStatus = asyncHandler(async (req, res) => {
+  const { getTrialInfo } = require('../services/trialService');
+
+  const trialInfo = await getTrialInfo(req.user.id);
+  res.status(200).json(
+    new ApiResponse(200, { trial: trialInfo })
+  );
+});
+
 module.exports = {
   getPlans, subscribe, verifySubscription, getMySubscription, cancelSubscription,
   getAdminPlans, createPlan, updatePlan, deletePlan,
+  startTrial, getTrialStatus,
 };

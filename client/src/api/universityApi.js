@@ -23,6 +23,7 @@ export const getTeachers = (params) => api.get('/university/teachers', { params 
 export const inviteTeacher = (data) => api.post('/university/teachers/invite', data);
 export const updateTeacher = (id, data) => api.put(`/university/teachers/${id}`, data);
 export const removeTeacher = (id) => api.delete(`/university/teachers/${id}`);
+export const getTeacherActivity = (id) => api.get(`/university/teachers/${id}/activity`);
 
 // Invite codes
 export const getInviteCodes = () => api.get('/university/invite-codes');

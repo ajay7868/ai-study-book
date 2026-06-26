@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'swps-offline-v1-';
-const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const RAW_API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 // Enforce HTTPS in production to protect auth tokens in transit
 const API_URL = import.meta.env.PROD && RAW_API_URL.startsWith('http://')
   ? RAW_API_URL.replace('http://', 'https://')

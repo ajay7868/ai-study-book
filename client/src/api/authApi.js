@@ -10,3 +10,6 @@ export const updateProfile = (data) => api.put('/auth/me', data);
 
 export const adminLogin = (email, password) =>
   api.post('/auth/admin/login', { email, password });
+
+export const firebaseVerify = (idToken) =>
+  api.post('/auth/firebase-verify', { idToken });

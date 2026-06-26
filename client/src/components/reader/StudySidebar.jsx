@@ -133,7 +133,7 @@ const StudySidebar = ({ bookId, currentPage, onPageJump, isOpen, onClose }) => {
       ref={focusTrapRef}
       role="complementary"
       aria-label="Study tools"
-      className="fixed right-0 top-0 bottom-0 w-full sm:w-80 bg-gray-900 border-l border-gray-700 z-50 flex flex-col shadow-2xl"
+      className="fixed right-0 top-0 bottom-0 w-full sm:w-80 bg-gray-900 border-l border-gray-700 z-50 flex flex-col shadow-2xl pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-700">

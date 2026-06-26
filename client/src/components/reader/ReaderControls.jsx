@@ -51,11 +51,11 @@ const ReaderControls = ({
     },
   };
   const themeHeaderClass = {
-    light: 'bg-white/95 border-slate-300/80',
-    dark: 'bg-slate-900/95 border-indigo-400/10',
-    sepia: 'bg-amber-100/95 border-amber-300/70',
-    cream: 'bg-orange-100/95 border-orange-300/70',
-    forest: 'bg-emerald-950/95 border-emerald-400/20',
+    light: 'bg-white/95 border-slate-300/80 pt-[env(safe-area-inset-top)]',
+    dark: 'bg-slate-900/95 border-indigo-400/10 pt-[env(safe-area-inset-top)]',
+    sepia: 'bg-amber-100/95 border-amber-300/70 pt-[env(safe-area-inset-top)]',
+    cream: 'bg-orange-100/95 border-orange-300/70 pt-[env(safe-area-inset-top)]',
+    forest: 'bg-emerald-950/95 border-emerald-400/20 pt-[env(safe-area-inset-top)]',
   };
   const themeToolsClass = {
     light: 'bg-white/90 border-slate-300/80',
@@ -163,9 +163,7 @@ const ReaderControls = ({
         type="button"
         key={action.id || action.label}
         onClick={action.onClick}
-        className={`flex items-center ${showLabel ? 'gap-1.5' : 'gap-0'} ${
-          compact ? 'px-2 py-1.5 text-xs' : 'px-2.5 py-2 text-xs sm:text-sm'
-        } rounded-lg transition-colors min-h-[36px] ${
+        className={`flex items-center gap-1.5 px-2.5 py-2 text-xs sm:text-sm rounded-lg transition-colors min-h-[36px] ${
           action.active
             ? `${toneSet[action.tone] || toneSet.indigo} shadow-[0_0_10px_rgba(99,102,241,0.15)]`
             : `${ui.iconText} ${ui.iconHoverText} ${ui.iconHoverBg}`
@@ -175,7 +173,7 @@ const ReaderControls = ({
         aria-pressed={typeof action.active === 'boolean' ? action.active : undefined}
       >
         <Icon className={compact ? 'text-sm' : 'text-base'} />
-        {showLabel && <span className="font-medium leading-none">{action.label}</span>}
+        {showLabel && <span className="font-medium leading-none hidden sm:inline">{action.label}</span>}
       </button>
     );
   };
@@ -232,7 +230,7 @@ const ReaderControls = ({
                   min={1}
                   max={totalPages}
                   aria-label="Jump to page number"
-                  className={`w-9 sm:w-11 py-1.5 bg-transparent text-center ${ui.primaryText} text-xs sm:text-sm font-medium focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${ui.placeholder}`}
+                  className={`w-9 sm:w-11 py-0 h-8 !min-h-0 bg-transparent text-center ${ui.primaryText} text-xs sm:text-sm font-medium focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${ui.placeholder}`}
                 />
                 <span className={`${ui.mutedText} text-xs`}>/</span>
                 <span className={`${ui.secondaryText} text-xs sm:text-sm w-9 sm:w-11 text-center py-1.5 tabular-nums`}>{totalPages}</span>
@@ -311,9 +309,9 @@ const ReaderControls = ({
           </div>
         </div>
 
-        {/* Quick actions row */}
+        {/* Quick actions row — hidden on mobile in favor of bottom navigation */}
         {primaryActions.length > 0 && (
-          <div className="px-3 sm:px-4 pb-2 lg:hidden">
+          <div className="px-3 sm:px-4 pb-2 hidden md:block lg:hidden">
             <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide">
               {primaryActions.map((action) => renderActionButton(action))}
             </div>

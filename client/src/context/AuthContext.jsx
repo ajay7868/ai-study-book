@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import * as authApi from '../api/authApi';
 import toast from 'react-hot-toast';
+import { auth as firebaseAuth } from '../config/firebase';
+import { signInWithPhoneNumber } from 'firebase/auth';
 
 const AuthContext = createContext(null);
 
@@ -16,6 +18,7 @@ export const AuthProvider = ({ children }) => {
   const [admin, setAdmin] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('token'));
   const [loading, setLoading] = useState(true);
+  const [confirmationResult, setConfirmationResult] = useState(null);
 
   const isAuthenticated = !!user;
   const isAdmin = !!admin;
@@ -53,6 +56,7 @@ export const AuthProvider = ({ children }) => {
           localStorage.removeItem('admin');
           localStorage.removeItem('userType');
           setToken(null);
+          setUser(null);
         }
       } finally {
         setLoading(false);
@@ -62,13 +66,42 @@ export const AuthProvider = ({ children }) => {
     loadUser();
   }, [token]);
 
-  const sendOtp = async (phone) => {
+  const sendOtp = async (phone, recaptchaVerifier) => {
+    if (firebaseAuth && recaptchaVerifier) {
+      try {
+        console.log('Attempting primary Firebase Phone Auth for:', phone);
+        const confirmation = await signInWithPhoneNumber(firebaseAuth, phone, recaptchaVerifier);
+        setConfirmationResult(confirmation);
+        return { success: true, method: 'firebase' };
+      } catch (error) {
+        console.warn('Firebase Sign-In error, triggering Twilio fallback:', error.message);
+      }
+    }
+    
+    // Fallback path
+    console.log('Executing secondary Twilio OTP fallback for:', phone);
     const res = await authApi.sendOtp(phone);
-    return res.data;
+    setConfirmationResult(null);
+    return { success: true, method: 'twilio', data: res.data };
   };
 
   const verifyOtp = async (phone, otp) => {
-    const res = await authApi.verifyOtp(phone, otp);
+    let res;
+    if (confirmationResult) {
+      try {
+        console.log('Verifying Firebase OTP...');
+        const credential = await confirmationResult.confirm(otp);
+        const idToken = await credential.user.getIdToken();
+        res = await authApi.firebaseVerify(idToken);
+      } catch (error) {
+        console.error('Firebase OTP Verification failed:', error.message);
+        throw error;
+      }
+    } else {
+      console.log('Verifying custom Twilio fallback OTP...');
+      res = await authApi.verifyOtp(phone, otp);
+    }
+
     const { token: newToken, user: userData } = res.data.data;
     localStorage.setItem('token', newToken);
     localStorage.setItem('userType', 'user');

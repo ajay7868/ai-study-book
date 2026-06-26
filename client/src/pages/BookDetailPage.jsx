@@ -33,7 +33,7 @@ import {
   FiBookmark,
 } from 'react-icons/fi';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 const BASE_URL = API_URL.replace('/api', '');
 
 const STUDY_TOOLS = [
@@ -239,7 +239,7 @@ const BookDetailPage = () => {
   };
 
   return (
-    <div className={`min-h-screen bg-gray-50 ${!canRead && !book.isFree && isAuthenticated ? 'pb-28 md:pb-0' : ''}`}>
+    <div className={`min-h-screen bg-gray-50 ${!canRead && !book.isFree && isAuthenticated ? 'pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-0' : ''}`}>
       <SEO
         title={`${book.title} by ${book.author}`}
         description={seoDescription}
@@ -579,7 +579,7 @@ const BookDetailPage = () => {
       </div>
 
       {!canRead && !book.isFree && isAuthenticated && (
-        <div className="fixed bottom-14 left-0 right-0 bg-white border-t border-gray-200 p-3 flex items-center justify-between gap-3 z-50 md:hidden safe-area-bottom shadow-2xl">
+        <div className="fixed bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-0 right-0 bg-white border-t border-gray-200 p-3 flex items-center justify-between gap-3 z-50 md:hidden safe-area-bottom shadow-2xl">
           <div className="min-w-0">
             <p className="text-lg font-extrabold text-gray-900">{formatPrice(finalPrice)}</p>
             <p className="text-[10px] text-gray-500">{book.totalPages} pages</p>

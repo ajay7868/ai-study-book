@@ -85,7 +85,7 @@ export async function flushOfflineQueue() {
     if (!all.length) return 0;
 
     const token = localStorage.getItem('token');
-    const rawBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const rawBase = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
     const base = import.meta.env.PROD && rawBase.startsWith('http://')
       ? rawBase.replace('http://', 'https://')
       : rawBase;

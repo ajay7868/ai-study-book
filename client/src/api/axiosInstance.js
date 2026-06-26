@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { queueMutation } from '../utils/offlineQueue';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 /**
  * API routes where failed writes should be queued for offline sync.

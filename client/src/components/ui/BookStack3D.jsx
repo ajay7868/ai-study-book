@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 const BASE_URL = API_URL.replace('/api', '');
 
 const FALLBACK_BOOKS = [
@@ -297,7 +297,7 @@ export default function BookStack3D({ books = [] }) {
       <div className="absolute inset-0 flex items-center justify-center">
         <div
           ref={stageRef}
-          className="relative preserve-3d book-stage book-stage-interactive"
+          className="relative preserve-3d book-stage book-stage-interactive scale-[0.82] sm:scale-100"
           style={{
             width: 240,
             height: 220,
@@ -331,7 +331,7 @@ export default function BookStack3D({ books = [] }) {
       </div>
 
       <div
-        className="absolute bottom-4 right-0 sm:right-2 w-48 glass-panel-dark rounded-xl p-3 float-chip shadow-2xl z-20 pointer-events-none"
+        className="hidden sm:block absolute bottom-4 right-2 w-48 glass-panel-dark rounded-xl p-3 float-chip shadow-2xl z-20 pointer-events-none"
         style={{ animationDelay: '0.6s' }}
         aria-hidden="true"
       >

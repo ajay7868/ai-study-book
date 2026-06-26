@@ -60,9 +60,9 @@ const StudentDashboardPage = () => {
 
       <div className="relative max-w-6xl mx-auto px-4 py-8 sm:py-10">
         <GlassHero
-          eyebrow="Exam command center"
+          eyebrow="Learning command center"
           title="Your Dashboard"
-          description="One place for today's study goal, reading streak, saved notes, and your next move to score better."
+          description="One place for today's reading goal, reading streak, saved notes, and your overall learning progress."
           actionHref={nextAction.href}
           actionLabel={nextAction.title}
         />

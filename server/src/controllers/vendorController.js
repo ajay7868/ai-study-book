@@ -17,10 +17,14 @@ const { schedulePdfSync } = require('../services/bookAssetService');
 // @desc    Vendor registration
 // @route   POST /api/vendor/register
 const register = asyncHandler(async (req, res) => {
-  const { email, password, name, phone, businessName, businessType, description, website } = req.body;
+  const { email, password, name, phone, businessName, businessType, description, website, taxId, termsAccepted } = req.body;
 
   if (!email || !password || !name || !businessName) {
     throw new ApiError(400, 'Email, password, name, and business name are required');
+  }
+
+  if (termsAccepted !== true && termsAccepted !== 'true') {
+    throw new ApiError(400, 'You must accept the Partner Terms and Conditions');
   }
 
   const existing = await Vendor.findOne({ email });
@@ -30,6 +34,8 @@ const register = asyncHandler(async (req, res) => {
     email, password, name, phone, businessName,
     businessType: businessType || 'author',
     description, website,
+    taxId: taxId || '',
+    termsAccepted: true,
     status: 'pending',
   });
 

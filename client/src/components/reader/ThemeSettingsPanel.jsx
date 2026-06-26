@@ -28,7 +28,7 @@ const ThemeSettingsPanel = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed top-12 right-0 w-80 max-w-[calc(100vw-1rem)] bg-gray-800 border border-gray-700 rounded-bl-xl shadow-2xl z-30 overflow-y-auto max-h-[calc(100vh-4rem)]">
+    <div className="fixed top-[calc(3.5rem+env(safe-area-inset-top))] right-0 w-80 max-w-[calc(100vw-1rem)] bg-gray-800 border border-gray-700 rounded-bl-xl shadow-2xl z-30 overflow-y-auto max-h-[calc(100vh-5rem-env(safe-area-inset-top))]">
       <div className="flex items-center justify-between p-3 border-b border-gray-700">
         <h3 className="text-white font-medium text-sm">Reader Settings</h3>
         <button

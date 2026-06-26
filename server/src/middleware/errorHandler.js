@@ -1,6 +1,31 @@
 const ApiError = require('../utils/ApiError');
 const logger = require('../config/logger');
 
+const isTransientAiProviderError = (err) => {
+  if (err?.isAiTransient) return true;
+  const message = String(err?.message || '').toLowerCase();
+  if (message.includes('daily ai limit reached')) return false;
+
+  const statusCode = err?.statusCode || err?.status || err?.response?.status;
+  if ([429, 502, 503, 504].includes(statusCode)) return true;
+
+  return [
+    'googlegenerativeai error',
+    'service unavailable',
+    'high demand',
+    'temporarily unavailable',
+    'resource exhausted',
+    'rate limit',
+    'timeout',
+    'timed out',
+    'socket hang up',
+    'econnreset',
+    'etimedout',
+    'eai_again',
+    'enotfound',
+  ].some((snippet) => message.includes(snippet));
+};
+
 const errorHandler = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal Server Error';
@@ -47,6 +72,14 @@ const errorHandler = (err, req, res, next) => {
   if (err.name === 'TokenExpiredError') {
     statusCode = 401;
     message = 'Token expired';
+  }
+
+  if (isTransientAiProviderError(err)) {
+    statusCode = 503;
+    message = 'AI service is temporarily busy. Please try again in a moment.';
+    if (!res.headersSent) {
+      res.setHeader('Retry-After', '3');
+    }
   }
 
   // Log errors

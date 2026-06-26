@@ -1,7 +1,13 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const ApiError = require('../utils/ApiError');
 
 let genAI = null;
-let model = null;
+const modelCache = new Map();
+
+const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MAX_RETRIES = 2;
+const DEFAULT_BASE_DELAY_MS = 600;
+const DEFAULT_MAX_DELAY_MS = 4000;
 
 // Sanitize user input before inserting into AI prompts
 const sanitizeForPrompt = (str) => {
@@ -10,9 +16,9 @@ const sanitizeForPrompt = (str) => {
   return str.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 2000);
 };
 
-const getModel = () => {
+const getModel = (modelName = process.env.GEMINI_MODEL || DEFAULT_MODEL) => {
   // Re-check on every call if not yet initialized (allows adding key after server start)
-  if (model) return model;
+  if (modelCache.has(modelName)) return modelCache.get(modelName);
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'your_gemini_api_key' || apiKey.trim() === '') {
@@ -20,19 +26,116 @@ const getModel = () => {
   }
 
   genAI = new GoogleGenerativeAI(apiKey);
-  model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-  });
-  return model;
+  const createdModel = genAI.getGenerativeModel({ model: modelName });
+  modelCache.set(modelName, createdModel);
+  return createdModel;
+};
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const parsePositiveInt = (value, fallback) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isNaN(parsed) || parsed < 0 ? fallback : parsed;
+};
+
+const getTransientRetryConfig = () => ({
+  maxRetries: parsePositiveInt(process.env.GEMINI_RETRY_MAX_ATTEMPTS, DEFAULT_MAX_RETRIES),
+  baseDelayMs: parsePositiveInt(process.env.GEMINI_RETRY_BASE_DELAY_MS, DEFAULT_BASE_DELAY_MS),
+  maxDelayMs: parsePositiveInt(process.env.GEMINI_RETRY_MAX_DELAY_MS, DEFAULT_MAX_DELAY_MS),
+});
+
+const getErrorStatusCode = (err) => err?.statusCode || err?.status || err?.response?.status || null;
+
+const isTransientAiError = (err) => {
+  const statusCode = getErrorStatusCode(err);
+  if (statusCode === 429 || statusCode === 503 || statusCode === 502 || statusCode === 504) return true;
+
+  const message = String(err?.message || '').toLowerCase();
+  return [
+    'service unavailable',
+    'high demand',
+    'temporarily unavailable',
+    'resource exhausted',
+    'rate limit',
+    'timeout',
+    'timed out',
+    'socket hang up',
+    'econnreset',
+    'etimedout',
+    'eai_again',
+    'enotfound',
+  ].some((snippet) => message.includes(snippet));
+};
+
+const toUserSafeAiUnavailableError = () => {
+  const err = new ApiError(503, 'AI service is temporarily busy. Please try again in a moment.');
+  err.isAiTransient = true;
+  return err;
+};
+
+const generateFromModel = async (modelName, prompt) => {
+  const ai = getModel(modelName);
+  if (!ai) throw new Error('AI service not configured. Set GEMINI_API_KEY in .env');
+  const result = await ai.generateContent(prompt);
+  return result.response.text();
+};
+
+const getModelOrder = () => {
+  const primaryModel = process.env.GEMINI_MODEL || DEFAULT_MODEL;
+  const fallbackModel = process.env.GEMINI_FALLBACK_MODEL;
+  const hasFallback = fallbackModel && fallbackModel !== primaryModel;
+  return hasFallback ? [primaryModel, fallbackModel] : [primaryModel];
+};
+
+const generateWithResilience = async (prompt) => {
+  const modelOrder = getModelOrder();
+  const [primaryModel, fallbackModel] = modelOrder;
+
+  let lastTransientError = null;
+
+  try {
+    return await generateFromModel(primaryModel, prompt);
+  } catch (err) {
+    if (!isTransientAiError(err)) throw err;
+    lastTransientError = err;
+  }
+
+  if (fallbackModel) {
+    try {
+      return await generateFromModel(fallbackModel, prompt);
+    } catch (err) {
+      if (!isTransientAiError(err)) throw err;
+      lastTransientError = err;
+    }
+  }
+
+  const { maxRetries, baseDelayMs, maxDelayMs } = getTransientRetryConfig();
+  const retryOrder = fallbackModel ? [fallbackModel, primaryModel] : [primaryModel];
+
+  for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
+    const expDelay = Math.min(maxDelayMs, baseDelayMs * (2 ** (attempt - 1)));
+    const jitter = Math.floor(Math.random() * Math.max(100, Math.floor(baseDelayMs / 2)));
+    await sleep(expDelay + jitter);
+
+    for (const modelName of retryOrder) {
+      try {
+        return await generateFromModel(modelName, prompt);
+      } catch (err) {
+        if (!isTransientAiError(err)) throw err;
+        lastTransientError = err;
+      }
+    }
+  }
+
+  const unavailableError = toUserSafeAiUnavailableError();
+  unavailableError.cause = lastTransientError;
+  throw unavailableError;
 };
 
 /**
  * Ask a question about book content
  */
 const askAboutBook = async (bookTitle, bookAuthor, pageContent, question) => {
-  const ai = getModel();
-  if (!ai) throw new Error('AI service not configured. Set GEMINI_API_KEY in .env');
-
   const prompt = `You are a helpful study assistant for the book "${bookTitle}" by ${bookAuthor}.
 
 Context from the book (current page the student is reading):
@@ -51,17 +154,13 @@ Instructions:
 - If you don't know, say so honestly
 - Keep the answer under 300 words`;
 
-  const result = await ai.generateContent(prompt);
-  return result.response.text();
+  return generateWithResilience(prompt);
 };
 
 /**
  * Generate chapter/page summary
  */
 const summarizePage = async (bookTitle, pageContent, pageNumber) => {
-  const ai = getModel();
-  if (!ai) throw new Error('AI service not configured');
-
   const prompt = `Summarize the following content from page ${pageNumber} of "${bookTitle}" in 3-5 key points. Use simple language suitable for college students.
 
 Content:
@@ -74,17 +173,13 @@ Format:
 - Key Point 2
 - Key Point 3`;
 
-  const result = await ai.generateContent(prompt);
-  return result.response.text();
+  return generateWithResilience(prompt);
 };
 
 /**
  * Generate quiz questions from content
  */
 const generateQuiz = async (bookTitle, pageContent, count = 5) => {
-  const ai = getModel();
-  if (!ai) throw new Error('AI service not configured');
-
   const prompt = `Generate ${count} multiple choice quiz questions from the following book content. This is from "${bookTitle}".
 
 Content:
@@ -102,8 +197,8 @@ Return ONLY valid JSON in this exact format (no markdown, no code blocks):
   }
 ]`;
 
-  const result = await ai.generateContent(prompt);
-  let text = result.response.text().trim();
+  const textResponse = await generateWithResilience(prompt);
+  let text = textResponse.trim();
 
   // Strip markdown code blocks if present
   text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
@@ -119,9 +214,6 @@ Return ONLY valid JSON in this exact format (no markdown, no code blocks):
  * Generate flashcards from content
  */
 const generateFlashcards = async (bookTitle, pageContent, count = 5) => {
-  const ai = getModel();
-  if (!ai) throw new Error('AI service not configured');
-
   const prompt = `Generate ${count} study flashcards from the following book content. This is from "${bookTitle}".
 
 Content:
@@ -137,8 +229,8 @@ Return ONLY valid JSON in this exact format (no markdown, no code blocks):
   }
 ]`;
 
-  const result = await ai.generateContent(prompt);
-  let text = result.response.text().trim();
+  const textResponse = await generateWithResilience(prompt);
+  let text = textResponse.trim();
   text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
 
   try {
@@ -152,29 +244,21 @@ Return ONLY valid JSON in this exact format (no markdown, no code blocks):
  * Explain a concept simply
  */
 const explainSimply = async (concept, bookTitle) => {
-  const ai = getModel();
-  if (!ai) throw new Error('AI service not configured');
-
   const prompt = `Explain "${concept}" from the book "${bookTitle}" in very simple language that a first-year college student would understand. Use analogies and real-world examples. Keep it under 200 words.`;
-
-  const result = await ai.generateContent(prompt);
-  return result.response.text();
+  return generateWithResilience(prompt);
 };
 
 /**
  * Translate page content to Hindi (keeping technical terms in English)
  */
-const translateToHindi = async (pageContent, bookTitle) => {
-  const ai = getModel();
-  if (!ai) throw new Error('AI service not configured');
-
-  const prompt = `Translate the following textbook content from "${bookTitle}" into Hindi.
+const translateToHindi = async (pageContent, bookTitle, targetLanguage = 'Hindi') => {
+  const prompt = `Translate the following textbook content from "${bookTitle}" into ${targetLanguage}.
 
 Rules:
 - Keep technical terms, formulas, code, and proper nouns in English
-- Use Devanagari script for Hindi
+- Use the standard script for ${targetLanguage}
 - Keep the same structure and formatting
-- Make it natural Hindi, not Google Translate style
+- Make it natural ${targetLanguage}, not Google Translate style
 - If content has headings, keep them as headings
 
 Content:
@@ -182,17 +266,13 @@ Content:
 ${pageContent}
 """`;
 
-  const result = await ai.generateContent(prompt);
-  return result.response.text();
+  return generateWithResilience(prompt);
 };
 
 /**
  * Define a word with context from the book
  */
 const defineWord = async (word, bookTitle) => {
-  const ai = getModel();
-  if (!ai) throw new Error('AI service not configured');
-
   const safeWord = sanitizeForPrompt(word).slice(0, 100);
   const safeTitle = sanitizeForPrompt(bookTitle).slice(0, 200);
 
@@ -208,8 +288,8 @@ Return ONLY valid JSON in this exact format (no markdown, no code blocks):
   "simpleExplanation": "explanation in very simple language for a student"
 }`;
 
-  const result = await ai.generateContent(prompt);
-  let text = result.response.text().trim();
+  const textResponse = await generateWithResilience(prompt);
+  let text = textResponse.trim();
   text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
 
   try {
@@ -230,8 +310,8 @@ Return ONLY valid JSON in this exact format (no markdown, no code blocks):
  * Interpret a mood-based search query into structured filters
  */
 const interpretMoodQuery = async (query, availableCategories) => {
-  const ai = getModel();
-  if (!ai) {
+  const primaryAi = getModel();
+  if (!primaryAi) {
     return { keywords: [query], categories: [], mood: 'general' };
   }
 
@@ -248,8 +328,8 @@ Interpret the user's intent and return ONLY valid JSON (no markdown, no code blo
   "mood": "one word describing the mood: light, serious, academic, fun, inspiring, technical, creative"
 }`;
 
-  const result = await ai.generateContent(prompt);
-  let text = result.response.text().trim();
+  const textResponse = await generateWithResilience(prompt);
+  let text = textResponse.trim();
   text = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
 
   try {

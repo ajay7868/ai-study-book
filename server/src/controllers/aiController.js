@@ -21,6 +21,38 @@ const withQuota = (req, data) => {
   return data;
 };
 
+const isTransientAiError = (err) => {
+  if (err?.isAiTransient) return true;
+  const statusCode = err?.statusCode || err?.status || err?.response?.status;
+  if ([429, 502, 503, 504].includes(statusCode)) return true;
+
+  const message = String(err?.message || '').toLowerCase();
+  return [
+    'googlegenerativeai error',
+    'service unavailable',
+    'high demand',
+    'temporarily unavailable',
+    'resource exhausted',
+    'rate limit',
+    'timeout',
+    'timed out',
+    'socket hang up',
+    'econnreset',
+    'etimedout',
+  ].some((snippet) => message.includes(snippet));
+};
+
+const executeAiOperation = async (operation) => {
+  try {
+    return await operation();
+  } catch (err) {
+    if (isTransientAiError(err)) {
+      throw new ApiError(503, 'AI service is temporarily busy. Please try again in a moment.');
+    }
+    throw err;
+  }
+};
+
 // Extract text from a PDF page (using pdfjs)
 const extractPageText = async (pdfPath, pageNumber) => {
   const fs = require('fs');
@@ -68,7 +100,7 @@ const askQuestion = asyncHandler(async (req, res) => {
     }
   }
 
-  const answer = await askAboutBook(book.title, book.author, pageText, question);
+  const answer = await executeAiOperation(() => askAboutBook(book.title, book.author, pageText, question));
 
   res.status(200).json(new ApiResponse(200, withQuota(req, {
     question,
@@ -100,7 +132,7 @@ const summarize = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Could not extract text from this page');
   }
 
-  const summary = await summarizePage(book.title, pageText, pageNumber);
+  const summary = await executeAiOperation(() => summarizePage(book.title, pageText, pageNumber));
 
   res.status(200).json(new ApiResponse(200, withQuota(req, { summary, pageNumber })));
 });
@@ -134,7 +166,7 @@ const quiz = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Could not extract text from these pages');
   }
 
-  const questions = await generateQuiz(book.title, combinedText, Math.min(count, 10));
+  const questions = await executeAiOperation(() => generateQuiz(book.title, combinedText, Math.min(count, 10)));
   const quizSession = await AIQuizSession.create({
     user: req.user.id,
     book: book._id,
@@ -239,7 +271,7 @@ const flashcards = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Could not extract text from these pages');
   }
 
-  const cards = await generateFlashcards(book.title, combinedText, Math.min(count, 10));
+  const cards = await executeAiOperation(() => generateFlashcards(book.title, combinedText, Math.min(count, 10)));
 
   res.status(200).json(new ApiResponse(200, withQuota(req, { flashcards: cards, pageNumber })));
 });
@@ -254,7 +286,7 @@ const explain = asyncHandler(async (req, res) => {
   const book = bookId ? await findBookBySlugOrId(bookId) : null;
   const bookTitle = book ? book.title : 'General';
 
-  const explanation = await explainSimply(concept, bookTitle);
+  const explanation = await executeAiOperation(() => explainSimply(concept, bookTitle));
 
   res.status(200).json(new ApiResponse(200, withQuota(req, { concept, explanation })));
 });
@@ -262,7 +294,7 @@ const explain = asyncHandler(async (req, res) => {
 // @desc    Translate page to Hindi
 // @route   POST /api/ai/translate
 const translate = asyncHandler(async (req, res) => {
-  const { bookId, pageNumber } = req.body;
+  const { bookId, pageNumber, language = 'Hindi' } = req.body;
 
   if (!bookId || !pageNumber) throw new ApiError(400, 'Book ID and page number are required');
 
@@ -281,9 +313,9 @@ const translate = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Could not extract text from this page');
   }
 
-  const translated = await translateToHindi(pageText, book.title);
+  const translated = await executeAiOperation(() => translateToHindi(pageText, book.title, language));
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, { translated, pageNumber, language: 'hi' })));
+  res.status(200).json(new ApiResponse(200, withQuota(req, { translated, pageNumber, language })));
 });
 
 // @desc    Define a word using AI
@@ -297,7 +329,7 @@ const define = asyncHandler(async (req, res) => {
   const book = bookId ? await findBookBySlugOrId(bookId) : null;
   const bookTitle = book ? book.title : 'General';
 
-  const definition = await defineWord(sanitizedWord, bookTitle);
+  const definition = await executeAiOperation(() => defineWord(sanitizedWord, bookTitle));
 
   res.status(200).json(new ApiResponse(200, withQuota(req, definition)));
 });

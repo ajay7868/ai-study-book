@@ -94,6 +94,16 @@ const BookBrowsePage = () => {
       ? `/books?isFree=${isFree}`
       : '/books';
 
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 40);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   return (
     <div className="min-h-screen bg-gray-50">
       <SEO
@@ -116,9 +126,13 @@ const BookBrowsePage = () => {
       />
 
       {/* Hero header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 py-8">
-          <div className="flex items-center gap-3 mb-2">
+      <div className={`bg-white border-b border-gray-250/80 sticky top-16 z-30 transition-all duration-300 ${
+        scrolled ? 'py-2.5 shadow-sm bg-white/95 backdrop-blur-md' : 'py-6 sm:py-8 shadow-xs'
+      }`}>
+        <div className="max-w-7xl mx-auto px-4">
+          <div className={`flex items-center gap-3 transition-all duration-300 ${
+            scrolled ? 'max-h-0 opacity-0 overflow-hidden mb-0' : 'mb-4 opacity-100'
+          }`}>
             <div className="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center">
               <FiBookOpen className="text-indigo-600 text-lg" />
             </div>
@@ -131,7 +145,7 @@ const BookBrowsePage = () => {
           </div>
 
           {/* Search bar */}
-          <form onSubmit={handleSearch} className="mt-5">
+          <form onSubmit={handleSearch} className="w-full">
             <div className="relative max-w-2xl">
               <FiSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-lg" />
               <input
@@ -139,7 +153,7 @@ const BookBrowsePage = () => {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by title, author, or keyword..."
-                className="w-full pl-12 pr-24 py-3.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all"
+                className="w-full pl-12 pr-24 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent focus:bg-white transition-all"
               />
               <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                 {search && (
@@ -153,7 +167,7 @@ const BookBrowsePage = () => {
                 )}
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
+                  className="px-4 py-1.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 transition-colors"
                 >
                   Search
                 </button>
@@ -356,7 +370,7 @@ const BookBrowsePage = () => {
                     <div className="w-20 h-28 bg-gray-100 rounded-lg overflow-hidden shrink-0">
                       {book.coverImage ? (
                         <img
-                          src={`${(import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace('/api', '')}/uploads/${book.coverImage}`}
+                          src={`${(import.meta.env.VITE_API_URL || 'http://localhost:5001/api').replace('/api', '')}/uploads/${book.coverImage}`}
                           alt={book.title}
                           className="w-full h-full object-cover"
                         />

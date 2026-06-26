@@ -143,7 +143,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         // Heartbeat every 60s
         heartbeatInterval.current = setInterval(() => {
           if (sessionId.current) {
-            sendHeartbeat(sessionId.current, currentPageRef.current).catch(() => {});
+            sendHeartbeat(sessionId.current, currentPageRef.current).catch(() => { });
           }
         }, 60000);
       } catch { /* silent */ }
@@ -156,7 +156,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
       clearInterval(heartbeatInterval.current);
       const viewedPages = [...sessionPagesViewed];
       if (sessionId.current) {
-        endSession(sessionId.current, viewedPages).catch(() => {});
+        endSession(sessionId.current, viewedPages).catch(() => { });
       }
     };
   }, [bookId, isAuthenticated]);
@@ -167,7 +167,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
       if (!isAuthenticated) return;
       clearTimeout(progressTimer.current);
       progressTimer.current = setTimeout(() => {
-        saveProgress(bookId, pageNum).catch(() => {});
+        saveProgress(bookId, pageNum).catch(() => { });
       }, 1000);
     },
     [bookId, isAuthenticated]
@@ -341,7 +341,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
             .then((res) => {
               if (myGen === pageLoadGenRef.current) pageCache.current.set(nextKey, res.data);
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       } catch (err) {
         if (myGen !== pageLoadGenRef.current) return;
@@ -443,7 +443,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         id: 'ai',
         icon: FiCpu,
         active: aiPanelOpen,
-        label: isOnline ? 'AI' : 'AI (offline)',
+        label: isOnline ? 'Chat' : 'Chat (offline)',
         tone: 'purple',
         disabled: !isOnline,
         onClick: () => {
@@ -526,9 +526,8 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
               <button
                 key={c}
                 onClick={() => setHighlightColor(c)}
-                className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 transition-transform ${
-                  highlightColor === c ? 'border-white scale-110' : 'border-transparent'
-                }`}
+                className={`w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 transition-transform ${highlightColor === c ? 'border-white scale-110' : 'border-transparent'
+                  }`}
                 style={{
                   backgroundColor:
                     c === 'yellow'
@@ -550,12 +549,84 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     );
   }, [bookId, highlightColor, highlightMode, isAuthenticated]);
 
+  const mobileNavItems = useMemo(() => {
+    return [
+      {
+        id: 'search',
+        icon: FiSearch,
+        label: 'Search',
+        active: searchOpen,
+        onClick: () => {
+          setSearchOpen(!searchOpen);
+          setSidebarOpen(false);
+          setAiPanelOpen(false);
+          setTtsOpen(false);
+          setSettingsOpen(false);
+        }
+      },
+      {
+        id: 'ai',
+        icon: FiCpu,
+        label: 'AI Summary',
+        active: aiPanelOpen,
+        disabled: !isOnline,
+        onClick: () => {
+          if (!isOnline) return;
+          setAiPanelOpen(!aiPanelOpen);
+          setSidebarOpen(false);
+          setSearchOpen(false);
+          setTtsOpen(false);
+          setSettingsOpen(false);
+        }
+      },
+      {
+        id: 'notes',
+        icon: FiBookmark,
+        label: 'Notes',
+        active: sidebarOpen,
+        onClick: () => {
+          setSidebarOpen(!sidebarOpen);
+          setAiPanelOpen(false);
+          setSearchOpen(false);
+          setTtsOpen(false);
+          setSettingsOpen(false);
+        }
+      },
+      {
+        id: 'tts',
+        icon: FiVolume2,
+        label: 'Speak',
+        active: ttsOpen,
+        onClick: () => {
+          setTtsOpen(!ttsOpen);
+          setTextFollowOpen(!ttsOpen);
+          setSidebarOpen(false);
+          setAiPanelOpen(false);
+          setSearchOpen(false);
+          setSettingsOpen(false);
+        }
+      },
+      {
+        id: 'settings',
+        icon: FiSettings,
+        label: 'Settings',
+        active: settingsOpen,
+        onClick: () => {
+          setSettingsOpen(!settingsOpen);
+          setSidebarOpen(false);
+          setAiPanelOpen(false);
+          setSearchOpen(false);
+          setTtsOpen(false);
+        }
+      }
+    ];
+  }, [searchOpen, aiPanelOpen, isOnline, sidebarOpen, ttsOpen, settingsOpen]);
+
   return (
     <div
       ref={readerRootRef}
-      className={`reader-container flex flex-col items-center ${
-        isImmersive ? 'fixed inset-0 z-40 h-[100dvh] overflow-hidden' : 'min-h-screen'
-      } ${themeBackground} ${fontFamilyClass}`}
+      className={`reader-container flex flex-col items-center ${isImmersive ? 'fixed inset-0 z-40 h-[100dvh] overflow-hidden' : 'min-h-screen'
+        } ${themeBackground} ${fontFamilyClass}`}
       role="application"
       aria-label="Book reader"
       data-native-fullscreen={isNativeFullscreen ? 'true' : 'false'}
@@ -565,9 +636,8 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         Page {currentPage} of {hasFullAccess ? totalPages : accessiblePages}
       </div>
       <div
-        className={`w-full z-30 transition-all duration-300 ${
-          isImmersive && !showImmersiveControls ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
-        }`}
+        className={`w-full z-30 transition-all duration-300 ${isImmersive && !showImmersiveControls ? '-translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'
+          }`}
       >
         <ReaderControls
           currentPage={currentPage}
@@ -600,9 +670,8 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
 
       <div
         ref={containerRef}
-        className={`relative flex-1 flex items-start justify-center w-full overflow-auto ${
-          isImmersive ? 'pt-0 pb-[max(8px,env(safe-area-inset-bottom))] min-h-0' : 'pt-1 pb-8 min-h-[40vh]'
-        }`}
+        className={`relative flex-1 flex items-center justify-center w-full overflow-auto ${isImmersive ? 'pt-0 pb-[max(64px,calc(56px+env(safe-area-inset-bottom)))] min-h-0' : 'pt-1 pb-24 min-h-[40vh]'
+          }`}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onClick={handleReaderSurfaceClick}
@@ -633,36 +702,38 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         )}
 
         <div
-          className="relative z-[1] w-full max-w-3xl mx-auto px-1 sm:px-2"
+          className="relative z-[1] w-full max-w-3xl mx-auto px-1 sm:px-2 flex items-center justify-center"
           style={readerZoomStyle}
         >
-          <img
-            ref={pageImgRef}
-            alt=""
-            draggable={false}
-            className={`max-w-full w-auto h-auto shadow-lg sm:shadow-2xl block mx-auto rounded-sm select-none transition-opacity duration-200 ${loading ? 'opacity-40' : 'opacity-100'}`}
-            style={{
-              filter: getCanvasFilter(),
-              maxHeight: isImmersive
-                ? (showImmersiveControls ? 'calc(100dvh - 92px)' : 'calc(100dvh - 16px)')
-                : 'calc(100vh - 60px)',
-              imageRendering: 'high-quality',
-            }}
-            aria-label={`Page ${currentPage} of ${hasFullAccess ? totalPages : accessiblePages}`}
-            role="presentation"
-            onContextMenu={(e) => e.preventDefault()}
-            onDragStart={(e) => e.preventDefault()}
-          />
-          {isAuthenticated && (
-            <HighlightOverlay
-              bookId={bookId}
-              currentPage={currentPage}
-              pageSurfaceRef={pageImgRef}
-              isActive={highlightMode}
-              selectedColor={highlightColor}
-              onHighlightsChange={() => {}}
+          <div className="relative inline-flex items-center justify-center mx-auto shadow-xl sm:shadow-2xl border border-slate-300/60 dark:border-slate-800/40 rounded-xl overflow-hidden bg-white dark:bg-slate-900">
+            <img
+              ref={pageImgRef}
+              alt=""
+              draggable={false}
+              className={`max-w-full w-auto h-auto block mx-auto select-none transition-opacity duration-200 ${loading ? 'opacity-40' : 'opacity-100'}`}
+              style={{
+                filter: getCanvasFilter(),
+                maxHeight: isImmersive
+                  ? (showImmersiveControls ? 'calc(100dvh - 100px)' : 'calc(100dvh - 24px)')
+                  : 'calc(100vh - 100px)',
+                imageRendering: 'high-quality',
+              }}
+              aria-label={`Page ${currentPage} of ${hasFullAccess ? totalPages : accessiblePages}`}
+              role="presentation"
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
             />
-          )}
+            {isAuthenticated && (
+              <HighlightOverlay
+                bookId={bookId}
+                currentPage={currentPage}
+                pageSurfaceRef={pageImgRef}
+                isActive={highlightMode}
+                selectedColor={highlightColor}
+                onHighlightsChange={() => { }}
+              />
+            )}
+          </div>
         </div>
       </div>
 
@@ -749,9 +820,8 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
 
       {/* Progress bar */}
       <div
-        className={`fixed bottom-0 left-0 right-0 h-1 bg-gray-800 z-10 transition-opacity duration-300 ${
-          isImmersive && !showImmersiveControls ? 'opacity-35' : 'opacity-100'
-        }`}
+        className={`fixed bottom-0 left-0 right-0 h-1 bg-gray-800 z-10 transition-opacity duration-300 ${isImmersive && !showImmersiveControls ? 'opacity-35' : 'opacity-100'
+          }`}
         style={{
           bottom: 'max(0px, env(safe-area-inset-bottom))',
         }}
@@ -773,6 +843,47 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
           >
             Purchase to Continue
           </button>
+        </div>
+      )}
+      {/* Mobile Bottom Navigation Bar */}
+      {isAuthenticated && (
+        <div
+          className={`md:hidden w-full border-t backdrop-blur-md z-30 transition-all duration-300 ${isImmersive && !showImmersiveControls
+            ? 'translate-y-full opacity-0 pointer-events-none'
+            : 'translate-y-0 opacity-100'
+            } ${prefs?.readerTheme === 'dark' || prefs?.readerTheme === 'forest'
+              ? 'bg-slate-900/95 border-slate-850 text-slate-300'
+              : prefs?.readerTheme === 'sepia'
+                ? 'bg-amber-100/95 border-amber-200/80 text-amber-950'
+                : prefs?.readerTheme === 'cream'
+                  ? 'bg-orange-50/95 border-orange-200/80 text-orange-950'
+                  : 'bg-white/95 border-slate-200 text-slate-800'
+            }`}
+          style={{
+            paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+          }}
+        >
+          <div className="flex items-center justify-around h-14 px-2">
+            {mobileNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={item.onClick}
+                  disabled={item.disabled}
+                  className={`flex flex-col items-center justify-center flex-1 h-full gap-1 text-[10px] font-medium transition-colors disabled:opacity-30 ${item.active
+                    ? 'text-indigo-600 dark:text-indigo-400 font-bold'
+                    : 'text-inherit opacity-70 active:opacity-100'
+                    }`}
+                  aria-pressed={item.active}
+                >
+                  <Icon className="text-lg" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

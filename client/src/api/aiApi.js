@@ -18,8 +18,8 @@ export const generateFlashcards = (bookId, pageNumber, count = 5) =>
 export const explainConcept = (bookId, concept) =>
   api.post('/ai/explain', { bookId, concept });
 
-export const translatePage = (bookId, pageNumber) =>
-  api.post('/ai/translate', { bookId, pageNumber });
+export const translatePage = (bookId, pageNumber, language = 'Hindi') =>
+  api.post('/ai/translate', { bookId, pageNumber, language });
 
 export const defineWord = (bookId, word) =>
   api.post('/ai/define', { bookId, word });

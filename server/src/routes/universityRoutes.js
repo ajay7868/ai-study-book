@@ -4,7 +4,7 @@ const {
   getStreams, createStream, updateStream, deleteStream,
   getSemesters, createSemester, updateSemester, deleteSemester,
   getCourses, createCourse, updateCourse, deleteCourse,
-  getTeachers, inviteTeacher, updateTeacher, removeTeacher,
+  getTeachers, inviteTeacher, updateTeacher, removeTeacher, getTeacherActivity,
   getInviteCodes, createInviteCode, updateInviteCode, deleteInviteCode,
   getUniversityBooks, uploadUniversityBook, updateUniversityBook, deleteUniversityBook, setBookVisibility,
   getUniversityAnalytics,
@@ -40,6 +40,7 @@ router.get('/teachers', getTeachers);
 router.post('/teachers/invite', inviteTeacher);
 router.put('/teachers/:id', validateObjectId('id'), updateTeacher);
 router.delete('/teachers/:id', validateObjectId('id'), removeTeacher);
+router.get('/teachers/:id/activity', validateObjectId('id'), getTeacherActivity);
 
 // Invite codes
 router.get('/invite-codes', getInviteCodes);

@@ -93,18 +93,18 @@ module.exports = {
     FLASHCARD_COUNT: envInt('AI_FLASHCARD_COUNT', 5),
     EXPLAIN_MAX_WORDS: envInt('AI_EXPLAIN_MAX_WORDS', 200),
 
-    // Daily quota per tier
+    // Daily quota per tier (FREEMIUM MODEL)
     QUOTA: {
-      FREE: envInt('AI_QUOTA_FREE', 100),              // Free users: 10 req/day
-      SUBSCRIBED: envInt('AI_QUOTA_SUBSCRIBED', 500),   // Subscribed: 50 req/day
+      FREE: envInt('AI_QUOTA_FREE', 3),                // Free users: 3 req/day
+      SUBSCRIBED: envInt('AI_QUOTA_SUBSCRIBED', 50),   // Subscribed: 50 req/day
       PREMIUM_AI: envInt('AI_QUOTA_PREMIUM', 200),     // Premium AI add-on: 200 req/day
     },
 
-    // Features available per tier (true = allowed)
+    // Features available per tier (FREEMIUM MODEL)
     TIER_FEATURES: {
-      FREE: ['ask', 'summarize', 'explain', 'define'],
-      SUBSCRIBED: ['ask', 'summarize', 'explain', 'define', 'quiz', 'flashcards', 'translate'],
-      PREMIUM_AI: ['ask', 'summarize', 'explain', 'define', 'quiz', 'flashcards', 'translate'],
+      FREE: ['ask', 'summarize', 'explain'],                                           // Basic features only
+      SUBSCRIBED: ['ask', 'summarize', 'explain', 'define', 'quiz', 'flashcards', 'translate'],  // All features
+      PREMIUM_AI: ['ask', 'summarize', 'explain', 'define', 'quiz', 'flashcards', 'translate'],  // All features + priority
     },
   },
 

@@ -6,6 +6,7 @@ const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { generateOtp, sendOtpSms } = require('../services/otpService');
 const { generateToken } = require('../services/tokenService');
+const { verifyFirebaseIdToken } = require('../config/firebaseAdmin');
 
 // @desc    Send OTP to phone number
 // @route   POST /api/auth/send-otp
@@ -161,4 +162,49 @@ const adminLogin = asyncHandler(async (req, res) => {
   );
 });
 
-module.exports = { sendOtp, verifyOtp, getMe, updateMe, adminLogin };
+// @desc    Verify Firebase ID Token and login/register
+// @route   POST /api/auth/firebase-verify
+const firebaseVerify = asyncHandler(async (req, res) => {
+  const { idToken } = req.body;
+
+  if (!idToken) {
+    throw new ApiError(400, 'Firebase ID Token is required');
+  }
+
+  let decodedToken;
+  try {
+    decodedToken = await verifyFirebaseIdToken(idToken);
+  } catch (error) {
+    throw new ApiError(401, `Invalid Firebase ID Token: ${error.message}`);
+  }
+
+  const phone = decodedToken.phone_number;
+  if (!phone) {
+    throw new ApiError(400, 'Phone number not found in Firebase token');
+  }
+
+  // Find or create user
+  let user = await User.findOne({ phone });
+  let isNewUser = false;
+
+  if (!user) {
+    user = await User.create({ phone });
+    isNewUser = true;
+  }
+
+  const token = generateToken({ id: user._id, role: 'user' });
+
+  res.status(200).json(
+    new ApiResponse(200, {
+      token,
+      user: {
+        id: user._id,
+        phone: user.phone,
+        name: user.name,
+        isNewUser,
+      },
+    }, 'Login successful via Firebase')
+  );
+});
+
+module.exports = { sendOtp, verifyOtp, getMe, updateMe, adminLogin, firebaseVerify };

@@ -17,3 +17,5 @@ export const updateBook = (id, formData) =>
 export const deleteBook = (id) => api.delete(`/books/${id}`);
 
 export const moodSearch = (query) => api.post('/books/mood-search', { query });
+
+export const getPublicStats = () => api.get('/books/public-stats');

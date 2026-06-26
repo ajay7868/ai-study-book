@@ -77,6 +77,16 @@ const vendorSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    taxId: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    termsAccepted: {
+      type: Boolean,
+      required: [true, 'You must accept the Partner Terms and Conditions'],
+      default: false,
+    },
     // Stats (denormalized for fast dashboard)
     totalBooks: {
       type: Number,

@@ -61,6 +61,12 @@ const userSchema = new mongoose.Schema(
         ref: 'Vendor',
       },
     ],
+    // Freemium trial fields
+    trial: {
+      hasUsedTrial: { type: Boolean, default: false },
+      startDate: { type: Date, default: null },
+      endDate: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

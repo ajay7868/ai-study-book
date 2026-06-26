@@ -9,7 +9,7 @@ const ApiError = require('../utils/ApiError');
 // @desc    Get dashboard statistics
 // @route   GET /api/admin/dashboard
 const getDashboardStats = asyncHandler(async (req, res) => {
-  const [totalUsers, totalBooks, totalCategories, totalOrders, revenueResult, recentOrders] =
+  const [totalUsers, totalBooks, totalCategories, totalOrders, revenueResult, recentOrders, timeSeriesRevenue, categorySplit] =
     await Promise.all([
       User.countDocuments(),
       Book.countDocuments({ isPublished: true }),
@@ -24,6 +24,42 @@ const getDashboardStats = asyncHandler(async (req, res) => {
         .populate('book', 'title')
         .sort({ paidAt: -1 })
         .limit(10),
+      Order.aggregate([
+        { $match: { status: 'paid' } },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m', date: '$paidAt' } },
+            revenue: { $sum: '$amount' },
+            sales: { $sum: 1 },
+          }
+        },
+        { $sort: { _id: 1 } },
+        { $limit: 6 }
+      ]),
+      Book.aggregate([
+        { $match: { isPublished: true } },
+        {
+          $group: {
+            _id: '$category',
+            count: { $sum: 1 }
+          }
+        },
+        {
+          $lookup: {
+            from: 'categories',
+            localField: '_id',
+            foreignField: '_id',
+            as: 'categoryInfo'
+          }
+        },
+        { $unwind: '$categoryInfo' },
+        {
+          $project: {
+            name: '$categoryInfo.name',
+            count: 1
+          }
+        }
+      ])
     ]);
 
   const totalRevenue = revenueResult.length > 0 ? revenueResult[0].total : 0;
@@ -38,6 +74,12 @@ const getDashboardStats = asyncHandler(async (req, res) => {
         totalRevenue,
       },
       recentOrders,
+      timeSeriesRevenue: timeSeriesRevenue.map(d => ({
+        month: d._id,
+        revenue: d.revenue / 100, // convert to Rupees
+        sales: d.sales
+      })),
+      categorySplit
     })
   );
 });

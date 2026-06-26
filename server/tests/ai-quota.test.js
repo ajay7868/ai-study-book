@@ -40,9 +40,9 @@ describe('AI Usage/Quota Check', () => {
       .set('Authorization', `Bearer ${userToken}`);
     expect(res.statusCode).toBe(200);
     expect(res.body.data.tier).toBe('free');
-    expect(res.body.data.daily.limit).toBe(10);
+    expect(res.body.data.daily.limit).toBe(3);
     expect(res.body.data.daily.used).toBe(0);
-    expect(res.body.data.daily.remaining).toBe(10);
+    expect(res.body.data.daily.remaining).toBe(3);
     expect(res.body.data.features).toBeDefined();
     expect(res.body.data.daily.resetsAt).toBeDefined();
   });
@@ -85,15 +85,11 @@ describe('AI Feature Gating', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('should allow free user to use define (free-tier feature)', async () => {
-    // Define doesn't need bookId, just word — will hit Gemini API
-    // Since we don't have real API key in tests, it will fail at AI service
-    // but the quota check should PASS (not 403 or 429)
+  it('should allow free user to use explain (free-tier feature)', async () => {
     const res = await request(app)
-      .post('/api/ai/define')
+      .post('/api/ai/explain')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ bookId: book._id.toString(), word: 'algorithm' });
-    // Should NOT be 403 (feature blocked) or 429 (quota exceeded)
+      .send({ bookId: book._id.toString(), pageNumber: 1, text: 'test passage' });
     expect(res.statusCode).not.toBe(403);
     expect(res.statusCode).not.toBe(429);
   });
@@ -105,16 +101,16 @@ describe('AI Quota Enforcement', () => {
   });
 
   it('should track usage count after AI request', async () => {
-    // Make a define request (allowed for free)
+    // Make an explain request (allowed for free)
     await request(app)
-      .post('/api/ai/define')
+      .post('/api/ai/explain')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ bookId: book._id.toString(), word: 'test' });
+      .send({ bookId: book._id.toString(), pageNumber: 1, text: 'test passage' });
 
     const usage = await AIUsage.findOne({ user: userId });
     expect(usage).toBeTruthy();
     expect(usage.requestCount).toBe(1);
-    expect(usage.breakdown.define).toBe(1);
+    expect(usage.breakdown.explain).toBe(1);
   });
 
   it('should block when daily quota is exhausted', async () => {
@@ -122,14 +118,14 @@ describe('AI Quota Enforcement', () => {
     const today = new Date().toISOString().split('T')[0];
     await AIUsage.findOneAndUpdate(
       { user: userId, date: today },
-      { $set: { requestCount: 10 } },
+      { $set: { requestCount: 3 } },
       { upsert: true }
     );
 
     const res = await request(app)
-      .post('/api/ai/define')
+      .post('/api/ai/explain')
       .set('Authorization', `Bearer ${userToken}`)
-      .send({ bookId: book._id.toString(), word: 'blocked' });
+      .send({ bookId: book._id.toString(), pageNumber: 1, text: 'blocked' });
     expect(res.statusCode).toBe(429);
     expect(res.body.message).toContain('Daily AI limit reached');
   });
@@ -138,7 +134,7 @@ describe('AI Quota Enforcement', () => {
     const today = new Date().toISOString().split('T')[0];
     await AIUsage.findOneAndUpdate(
       { user: userId, date: today },
-      { $set: { requestCount: 3, 'breakdown.ask': 2, 'breakdown.define': 1 } },
+      { $set: { requestCount: 2, 'breakdown.ask': 1, 'breakdown.explain': 1 } },
       { upsert: true }
     );
 
@@ -146,10 +142,10 @@ describe('AI Quota Enforcement', () => {
       .get('/api/ai/usage')
       .set('Authorization', `Bearer ${userToken}`);
     expect(res.statusCode).toBe(200);
-    expect(res.body.data.daily.used).toBe(3);
-    expect(res.body.data.daily.remaining).toBe(7);
-    expect(res.body.data.breakdown.ask).toBe(2);
-    expect(res.body.data.breakdown.define).toBe(1);
+    expect(res.body.data.daily.used).toBe(2);
+    expect(res.body.data.daily.remaining).toBe(1);
+    expect(res.body.data.breakdown.ask).toBe(1);
+    expect(res.body.data.breakdown.explain).toBe(1);
   });
 });
 

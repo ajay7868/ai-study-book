@@ -7,8 +7,8 @@ import FeedbackWidget from './components/common/FeedbackWidget';
 function App() {
   const location = useLocation();
   const path = location.pathname;
-  const hideNavbar = path.startsWith('/read/') || path.startsWith('/vendor') || path.startsWith('/admin');
-  const hideBottomNav = path.startsWith('/read/') || path.startsWith('/vendor') || path.startsWith('/admin') || path === '/login';
+  const hideNavbar = path.startsWith('/read/') || path.startsWith('/vendor') || path.startsWith('/admin') || path.startsWith('/teacher');
+  const hideBottomNav = path.startsWith('/read/') || path.startsWith('/vendor') || path.startsWith('/admin') || path.startsWith('/teacher') || path === '/login';
 
   return (
     <>

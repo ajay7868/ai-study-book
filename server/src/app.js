@@ -53,6 +53,8 @@ const studentUniversityRoutes = require('./routes/studentUniversityRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const loyaltyRoutes = require('./routes/loyaltyRoutes');
 const feedbackRoutes = require('./routes/feedbackRoutes');
+const forumRoutes = require('./routes/forumRoutes');
+const flashcardRoutes = require('./routes/flashcardRoutes');
 
 const app = express();
 
@@ -179,6 +181,8 @@ app.use('/api/university-access', studentUniversityRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/loyalty', loyaltyRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api/forum', forumRoutes);
+app.use('/api/flashcards', flashcardRoutes);
 
 // Health check — basic status (safe for public)
 app.get('/api/health', async (req, res) => {

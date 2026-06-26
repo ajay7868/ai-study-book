@@ -116,4 +116,124 @@ const getPublicNotes = asyncHandler(async (req, res) => {
   }));
 });
 
-module.exports = { createNote, getNotes, updateNote, deleteNote, toggleNoteShare, getPublicNotes };
+// @desc    Share a note with visibility setting
+// @route   PUT /api/notes/:id/visibility
+const updateNoteVisibility = asyncHandler(async (req, res) => {
+  const { visibleTo, sharedWith } = req.body; // visibleTo: 'private' | 'study-group' | 'public'
+
+  if (!['private', 'study-group', 'public'].includes(visibleTo)) {
+    throw new ApiError(400, 'Invalid visibility setting');
+  }
+
+  const update = {
+    visibleTo,
+    isShared: visibleTo !== 'private',
+    sharedWith: visibleTo === 'study-group' ? sharedWith || [] : [],
+  };
+
+  const note = await Note.findOneAndUpdate(
+    { _id: req.params.id, user: req.user.id },
+    update,
+    { returnDocument: 'after' }
+  );
+
+  if (!note) throw new ApiError(404, 'Note not found');
+
+  res.status(200).json(new ApiResponse(200, { note }, 'Note visibility updated'));
+});
+
+// @desc    Upvote a note
+// @route   POST /api/notes/:id/upvote
+const upvoteNote = asyncHandler(async (req, res) => {
+  const userId = req.user.id;
+  const note = await Note.findById(req.params.id);
+
+  if (!note) throw new ApiError(404, 'Note not found');
+  
+  // Check if user already upvoted
+  const alreadyUpvoted = note.upvotes.users.includes(userId);
+
+  let updated;
+  if (alreadyUpvoted) {
+    updated = await Note.findByIdAndUpdate(
+      req.params.id,
+      {
+        $pull: { 'upvotes.users': userId },
+        $inc: { 'upvotes.count': -1 },
+      },
+      { new: true }
+    );
+  } else {
+    updated = await Note.findByIdAndUpdate(
+      req.params.id,
+      {
+        $push: { 'upvotes.users': userId },
+        $inc: { 'upvotes.count': 1 },
+      },
+      { new: true }
+    );
+  }
+
+  res.status(200).json(new ApiResponse(200, { note: updated }, 'Vote updated'));
+});
+
+// @desc    Get shared notes library
+// @route   GET /api/notes/library/shared
+const getSharedNotesLibrary = asyncHandler(async (req, res) => {
+  const { book, sort = 'recent', page = 1, limit = 20 } = req.query;
+
+  let filter = {
+    isShared: true,
+    $or: [
+      { visibleTo: 'public' },
+      { visibleTo: 'study-group' }, // Show study group notes too
+    ],
+  };
+
+  if (book) {
+    filter.book = book;
+  }
+
+  let sortObj = { createdAt: -1 };
+  if (sort === 'trending') {
+    sortObj = { 'upvotes.count': -1, createdAt: -1 };
+  } else if (sort === 'popular') {
+    sortObj = { views: -1, 'upvotes.count': -1 };
+  }
+
+  const pageNum = Math.max(1, parseInt(page));
+  const limitNum = Math.min(50, Math.max(1, parseInt(limit)));
+
+  const [notes, total] = await Promise.all([
+    Note.find(filter)
+      .populate('user', 'name phone')
+      .populate('book', 'title slug')
+      .sort(sortObj)
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum),
+    Note.countDocuments(filter),
+  ]);
+
+  // Increment views
+  await Note.updateMany(
+    { _id: { $in: notes.map(n => n._id) } },
+    { $inc: { views: 1 } }
+  );
+
+  res.status(200).json(new ApiResponse(200, {
+    notes,
+    pagination: { page: pageNum, limit: limitNum, total, pages: Math.ceil(total / limitNum) },
+  }));
+});
+
+module.exports = {
+  createNote,
+  getNotes,
+  updateNote,
+  deleteNote,
+  toggleNoteShare,
+  getPublicNotes,
+  updateNoteVisibility,
+  upvoteNote,
+  getSharedNotesLibrary,
+};

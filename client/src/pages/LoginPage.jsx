@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import Logo from '../components/common/Logo';
 import toast from 'react-hot-toast';
 import { FiSmartphone, FiShield, FiArrowLeft, FiBookOpen, FiCpu, FiZap } from 'react-icons/fi';
+import { RecaptchaVerifier } from 'firebase/auth';
+import { auth as firebaseAuth } from '../config/firebase';
 
 const LoginPage = () => {
   const [step, setStep] = useState('phone');
@@ -32,12 +34,33 @@ const LoginPage = () => {
     const formattedPhone = phone.startsWith('+') ? phone : `+91${phone}`;
     setLoading(true);
     try {
-      await sendOtp(formattedPhone);
+      let verifier = null;
+      if (firebaseAuth) {
+        try {
+          if (window.recaptchaVerifier) {
+            try { window.recaptchaVerifier.clear(); } catch (_) {}
+          }
+          window.recaptchaVerifier = new RecaptchaVerifier(firebaseAuth, 'recaptcha-container', {
+            size: 'invisible',
+          });
+          verifier = window.recaptchaVerifier;
+        } catch (recaptchaErr) {
+          console.warn('reCAPTCHA init failed, falling back directly to Twilio:', recaptchaErr.message);
+        }
+      }
+
+      const sendResult = await sendOtp(formattedPhone, verifier);
       setPhone(formattedPhone);
       setStep('otp');
-      toast.success('OTP sent!');
+      
+      if (sendResult.method === 'firebase') {
+        toast.success('SMS sent via Firebase OTP!');
+      } else {
+        toast.success('SMS sent via backup Twilio OTP!');
+      }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to send OTP');
+      console.error('OTP Send Error:', err);
+      toast.error(err.response?.data?.message || err.message || 'Failed to send OTP');
     } finally {
       setLoading(false);
     }
@@ -99,170 +122,165 @@ const LoginPage = () => {
   };
 
   return (
-    <div className="min-h-screen flex">
-      {/* Left side - gradient with features */}
-      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-indigo-600 via-blue-600 to-purple-700 relative overflow-hidden">
-        <div className="absolute inset-0">
-          <div className="absolute -top-20 -left-20 w-80 h-80 bg-white/5 rounded-full blur-3xl" />
-          <div className="absolute bottom-20 right-10 w-64 h-64 bg-purple-400/10 rounded-full blur-3xl" />
-        </div>
-        <div className="relative flex flex-col justify-center px-12 xl:px-16">
-          <Logo size="large" dark />
-          <h2 className="text-3xl font-extrabold text-white mt-8 mb-3">
-            Padho. Samjho. <span className="text-yellow-300">Score Karo.</span>
-          </h2>
-          <p className="text-white/70 mb-10 max-w-md">
-            Join thousands of students reading smarter with AI-powered study tools.
-          </p>
-
-          <div className="space-y-5">
-            {[
-              { icon: FiBookOpen, text: 'Read books directly in your browser' },
-              { icon: FiCpu, text: 'AI generates summaries, quizzes & flashcards' },
-              { icon: FiZap, text: 'Track streaks, earn badges, stay motivated' },
-            ].map(({ icon: Icon, text }) => (
-              <div key={text} className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center shrink-0">
-                  <Icon className="text-white" />
-                </div>
-                <p className="text-white/80 text-sm">{text}</p>
-              </div>
-            ))}
-          </div>
-
-          <p className="mt-12 text-white/40 text-xs">
-            Trusted by 10,000+ college students across India
-          </p>
-        </div>
+    <div className="min-h-[calc(100dvh-4rem)] flex items-start sm:items-center justify-center bg-gradient-to-tr from-[#f3f4f6] via-[#eef2ff] to-[#f5f3ff] relative overflow-hidden px-4 sm:px-6 pt-6 pb-10 sm:py-10">
+      {/* Dynamic Background Blobs */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+        <div className="absolute top-[5%] left-[5%] w-[450px] h-[450px] rounded-full bg-gradient-to-tr from-purple-200/40 via-indigo-100/30 to-blue-200/0 blur-[110px]" />
+        <div className="absolute bottom-[5%] right-[5%] w-[450px] h-[450px] rounded-full bg-gradient-to-tr from-rose-100/40 via-pink-100/30 to-violet-200/0 blur-[110px]" />
+        {/* Subtle grid pattern */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#e0e7ff_1px,transparent_1px),linear-gradient(to_bottom,#e0e7ff_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_70%,transparent_100%)] opacity-35" />
       </div>
 
-      {/* Right side - login form */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-8 bg-gray-50">
-        <div className="w-full max-w-sm">
-          {/* Mobile logo */}
-          <div className="lg:hidden flex justify-center mb-8">
-            <Logo size="default" />
-          </div>
+      <div className="w-full max-w-[420px] bg-white/85 backdrop-blur-lg border border-indigo-100/80 shadow-[0_20px_50px_-12px_rgba(99,102,241,0.12)] rounded-3xl p-5 sm:p-8 relative z-10 transition-all duration-300 hover:shadow-[0_25px_60px_-8px_rgba(99,102,241,0.18)]">
+        {step === 'phone' ? (
+          <>
+            <div className="w-11 h-11 bg-indigo-600 rounded-xl flex items-center justify-center mb-4 shadow-lg shadow-indigo-600/25 text-white">
+              <FiSmartphone className="text-lg" />
+            </div>
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 sm:p-8">
-            {step === 'phone' ? (
-              <>
-                <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center mb-5">
-                  <FiSmartphone className="text-indigo-600 text-xl" />
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight mb-1">Welcome Back</h1>
+            <p className="text-slate-500 text-xs mb-5 leading-relaxed">
+              Enter your mobile number to sign in or create an account via secure OTP verification.
+            </p>
+
+            <form onSubmit={handleSendOtp} className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
+                  Mobile Number
+                </label>
+                <div className="relative flex items-center bg-slate-50/50 border border-slate-200 rounded-2xl focus-within:border-indigo-600 focus-within:ring-4 focus-within:ring-indigo-600/10 focus-within:bg-white transition-all duration-200 overflow-hidden">
+                  <span className="inline-flex items-center pl-3.5 pr-2.5 text-slate-650 text-sm font-bold border-r border-slate-200 select-none">
+                    +91
+                  </span>
+                  <input
+                    ref={phoneRef}
+                    type="tel"
+                    value={phone.replace('+91', '')}
+                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                    placeholder="9876543210"
+                    required
+                    maxLength={10}
+                    className="w-full pl-3 pr-3.5 py-3 bg-transparent border-0 outline-none text-slate-900 placeholder-slate-400 font-semibold text-base focus:ring-0 focus:outline-none focus:border-transparent focus-visible:ring-0 focus-visible:outline-none"
+                    autoComplete="tel"
+                    style={{ border: 'none', outline: 'none', boxShadow: 'none' }}
+                  />
                 </div>
-                <h1 className="text-xl font-bold text-gray-900 mb-1">Welcome</h1>
-                <p className="text-gray-500 text-sm mb-6">
-                  Enter your phone number to get started
-                </p>
+              </div>
 
-                <form onSubmit={handleSendOtp} className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
-                      Phone Number
-                    </label>
-                    <div className="flex">
-                      <span className="inline-flex items-center px-3.5 bg-gray-50 border border-r-0 border-gray-300 rounded-l-xl text-gray-500 text-sm font-medium">
-                        +91
-                      </span>
-                      <input
-                        ref={phoneRef}
-                        type="tel"
-                        value={phone.replace('+91', '')}
-                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                        placeholder="9876543210"
-                        required
-                        maxLength={10}
-                        className="flex-1 px-4 py-3 border border-gray-300 rounded-r-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-base"
-                        autoComplete="tel"
-                      />
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={loading || phone.replace('+91', '').length < 10}
-                    className="w-full py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  >
-                    {loading ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Sending...
-                      </span>
-                    ) : (
-                      'Send OTP'
-                    )}
-                  </button>
-                </form>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={() => { setStep('phone'); setOtpDigits(['', '', '', '', '', '']); }}
-                  className="flex items-center gap-1 text-gray-500 hover:text-gray-700 text-sm mb-5"
-                >
-                  <FiArrowLeft className="text-xs" /> Change number
-                </button>
+              <button
+                type="submit"
+                disabled={loading || phone.replace('+91', '').length < 10}
+                className="w-full py-3 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-750 hover:opacity-95 text-white font-bold rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_16px_rgba(79,70,229,0.2)] hover:shadow-[0_6px_20px_rgba(79,70,229,0.3)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    Sending OTP...
+                  </span>
+                ) : (
+                  'Send OTP'
+                )}
+              </button>
+            </form>
+          </>
+        ) : (
+          <>
+            <button
+              onClick={() => { setStep('phone'); setOtpDigits(['', '', '', '', '', '']); }}
+              className="flex items-center gap-1.5 text-slate-500 hover:text-slate-800 text-xs mb-4 font-bold uppercase tracking-wider transition-colors"
+            >
+              <FiArrowLeft className="text-xs" /> Edit Number
+            </button>
 
-                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center mb-5">
-                  <FiShield className="text-green-600 text-xl" />
-                </div>
-                <h1 className="text-xl font-bold text-gray-900 mb-1">Verify OTP</h1>
-                <p className="text-gray-500 text-sm mb-6">
-                  Enter the 6-digit code sent to <span className="font-semibold text-gray-700">{phone}</span>
-                </p>
+            <div className="w-11 h-11 bg-emerald-600 rounded-xl flex items-center justify-center mb-4 shadow-lg shadow-emerald-600/30 text-white">
+              <FiShield className="text-lg" />
+            </div>
 
-                <form onSubmit={handleVerifySubmit}>
-                  {/* OTP input boxes */}
-                  <div className="flex gap-2 sm:gap-3 justify-center mb-6">
-                    {otpDigits.map((digit, i) => (
-                      <input
-                        key={i}
-                        ref={(node) => {
-                          otpRefs.current[i] = node;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={1}
-                        value={digit}
-                        onChange={(e) => handleOtpChange(i, e.target.value)}
-                        onKeyDown={(e) => handleOtpKeyDown(i, e)}
-                        onPaste={i === 0 ? handleOtpPaste : undefined}
-                        className="w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-colors bg-gray-50 focus:bg-white"
-                      />
-                    ))}
-                  </div>
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight mb-1">Verify Mobile</h1>
+            <p className="text-slate-500 text-xs mb-5 leading-relaxed">
+              We've sent a 6-digit verification code to <span className="font-bold text-slate-800">{phone}</span>
+            </p>
 
-                  <button
-                    type="submit"
-                    disabled={loading || otpDigits.some((d) => !d)}
-                    className="w-full py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  >
-                    {loading ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        Verifying...
-                      </span>
-                    ) : (
-                      'Verify & Login'
-                    )}
-                  </button>
+            <form onSubmit={handleVerifySubmit}>
+              {/* OTP input boxes */}
+              <div className="flex gap-2 justify-between mb-6">
+                {otpDigits.map((digit, i) => (
+                  <input
+                    key={i}
+                    ref={(node) => {
+                      otpRefs.current[i] = node;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(i, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(i, e)}
+                    onPaste={i === 0 ? handleOtpPaste : undefined}
+                    className="w-10 h-12 sm:w-11 sm:h-13 text-center text-lg font-extrabold border border-slate-200 rounded-2xl focus:border-indigo-650 focus:ring-4 focus:ring-indigo-600/10 transition-all duration-200 bg-slate-50 focus:bg-white text-slate-900 focus-visible:ring-0 focus-visible:outline-none focus:outline-none"
+                    style={{ outline: 'none', boxShadow: 'none' }}
+                  />
+                ))}
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={handleSendOtp}
-                    disabled={loading}
-                    className="w-full mt-3 py-2 text-indigo-600 text-sm font-medium hover:text-indigo-700 disabled:opacity-50"
-                  >
-                    Resend OTP
-                  </button>
-                </form>
-              </>
-            )}
+              <button
+                type="submit"
+                disabled={loading || otpDigits.some((d) => !d)}
+                className="w-full py-3 bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-750 hover:opacity-95 text-white font-bold rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_4px_16px_rgba(79,70,229,0.2)] hover:shadow-[0_6px_20px_rgba(79,70,229,0.3)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {loading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    Verifying...
+                  </span>
+                ) : (
+                  'Verify & Log In'
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSendOtp}
+                disabled={loading}
+                className="w-full mt-4 py-1 text-indigo-600 text-xs font-bold uppercase tracking-wider hover:text-indigo-800 disabled:opacity-50 transition-colors"
+              >
+                Resend Code
+              </button>
+            </form>
+          </>
+        )}
+
+        {/* Divider & Teacher/Admin portal access */}
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center" aria-hidden="true">
+            <div className="w-full border-t border-slate-200/80"></div>
           </div>
-
-          <p className="text-center text-xs text-gray-400 mt-6">
-            By continuing, you agree to our Terms of Service & Privacy Policy
-          </p>
+          <div className="relative flex justify-center text-[10px] uppercase">
+            <span className="bg-white/95 px-2.5 text-slate-400 font-bold tracking-wider">Other Portals</span>
+          </div>
         </div>
+
+        <div className="grid grid-cols-2 gap-2.5 text-center">
+          <Link
+            to="/teacher/login"
+            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 transition-colors"
+          >
+            Teacher Login
+          </Link>
+          <Link
+            to="/vendor/login"
+            className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold hover:bg-slate-50 transition-colors"
+          >
+            Partner Login
+          </Link>
+        </div>
+
+        {/* Hidden recaptcha container for Firebase Auth */}
+        <div id="recaptcha-container" className="flex justify-center my-2 mx-auto"></div>
+
+        <p className="text-center text-[10px] text-slate-400 mt-6 relative z-10 w-full leading-normal">
+          By continuing, you agree to our <a href="/terms" className="hover:text-slate-650 underline font-medium">Terms of Service</a> & <a href="/privacy" className="hover:text-slate-650 underline font-medium">Privacy Policy</a>. This site is protected by reCAPTCHA and the Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="hover:text-slate-650 underline font-medium">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="hover:text-slate-650 underline font-medium">Terms of Service</a> apply.
+        </p>
       </div>
     </div>
   );

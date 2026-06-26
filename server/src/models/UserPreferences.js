@@ -11,12 +11,12 @@ const userPreferencesSchema = new mongoose.Schema(
     readerTheme: {
       type: String,
       enum: ['light', 'dark', 'sepia', 'cream', 'forest'],
-      default: 'dark',
+      default: 'light',
     },
     fontSize: {
       type: String,
       enum: ['small', 'medium', 'large', 'xlarge'],
-      default: 'xlarge',
+      default: 'large',
     },
     fontFamily: {
       type: String,

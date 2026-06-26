@@ -265,6 +265,88 @@ const removeTeacher = asyncHandler(async (req, res) => {
   res.status(200).json(new ApiResponse(200, null, 'Teacher removed'));
 });
 
+const getTeacherActivity = asyncHandler(async (req, res) => {
+  const ReadingProgress = require('../models/ReadingProgress');
+  const ReadingSession = require('../models/ReadingSession');
+
+  const teacher = await Teacher.findOne({ _id: req.params.id, university: req.user.id });
+  if (!teacher) throw new ApiError(404, 'Teacher not found');
+
+  // Find all books uploaded by this teacher
+  const books = await Book.find({ teacher: teacher._id })
+    .populate('category', 'name')
+    .populate('stream', 'name')
+    .populate('semester', 'name number')
+    .populate('course', 'name code')
+    .sort({ createdAt: -1 });
+
+  const bookIds = books.map((b) => b._id);
+
+  // Fetch student progress for these books
+  const progressList = await ReadingProgress.find({ book: { $in: bookIds } })
+    .populate('user', 'name email phone')
+    .populate('book', 'title totalPages')
+    .sort({ lastReadAt: -1 });
+
+  // Fetch session aggregation for these books
+  const sessionStats = await ReadingSession.aggregate([
+    { $match: { book: { $in: bookIds } } },
+    {
+      $group: {
+        _id: { user: '$user', book: '$book' },
+        totalReadingSeconds: { $sum: '$durationSeconds' },
+        sessionCount: { $sum: 1 }
+      }
+    }
+  ]);
+
+  // Create a lookup map for session stats
+  const sessionMap = {};
+  sessionStats.forEach((s) => {
+    const key = `${s._id.user}_${s._id.book}`;
+    sessionMap[key] = {
+      totalReadingMinutes: Math.round(s.totalReadingSeconds / 60),
+      sessionCount: s.sessionCount
+    };
+  });
+
+  // Combine progress with session stats
+  const studentProgress = progressList
+    .filter((p) => p.user && p.book)
+    .map((p) => {
+      const key = `${p.user._id}_${p.book._id}`;
+      const stats = sessionMap[key] || { totalReadingMinutes: 0, sessionCount: 0 };
+      const progressPercentage = p.book.totalPages > 0 
+        ? Math.min(100, Math.round((p.lastPageRead / p.book.totalPages) * 100))
+        : 0;
+
+      return {
+        student: {
+          id: p.user._id,
+          name: p.user.name,
+          email: p.user.email,
+          phone: p.user.phone
+        },
+        book: {
+          id: p.book._id,
+          title: p.book.title,
+          totalPages: p.book.totalPages
+        },
+        lastPageRead: p.lastPageRead,
+        progressPercentage,
+        isCompleted: p.isCompleted,
+        lastReadAt: p.lastReadAt,
+        totalReadingMinutes: stats.totalReadingMinutes,
+        sessionCount: stats.sessionCount
+      };
+    });
+
+  res.status(200).json(new ApiResponse(200, {
+    books,
+    studentProgress
+  }));
+});
+
 // ============ INVITE CODES ============
 
 const getInviteCodes = asyncHandler(async (req, res) => {
@@ -475,7 +557,7 @@ module.exports = {
   getStreams, createStream, updateStream, deleteStream,
   getSemesters, createSemester, updateSemester, deleteSemester,
   getCourses, createCourse, updateCourse, deleteCourse,
-  getTeachers, inviteTeacher, updateTeacher, removeTeacher,
+  getTeachers, inviteTeacher, updateTeacher, removeTeacher, getTeacherActivity,
   getInviteCodes, createInviteCode, updateInviteCode, deleteInviteCode,
   getUniversityBooks, uploadUniversityBook, updateUniversityBook, deleteUniversityBook, setBookVisibility,
   getUniversityAnalytics,

@@ -24,6 +24,11 @@ export const getVendorQA = (params) => api.get('/vendor/qa', { params });
 export const answerVendorQA = (qaId, answer) => api.put(`/vendor/qa/${qaId}/answer`, { answer });
 export const addVendorQAReply = (qaId, content) => api.post(`/vendor/qa/${qaId}/reply`, { content });
 
+// Analytics
+export const getVendorReadsAnalytics = () => api.get('/vendor/analytics/reads');
+export const getVendorDropoffAnalytics = (bookId) => api.get(`/vendor/analytics/dropoff/${bookId}`);
+export const getVendorRevenueAnalytics = () => api.get('/vendor/analytics/revenue');
+
 // Admin vendor management
 export const getAdminVendors = (params) => api.get('/admin/vendors', { params });
 export const getAdminVendorById = (id) => api.get(`/admin/vendors/${id}`);

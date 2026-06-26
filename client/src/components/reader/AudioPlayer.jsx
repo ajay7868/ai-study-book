@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { FiPlay, FiPause, FiVolume2, FiX } from 'react-icons/fi';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 const AudioPlayer = ({ bookId, isOpen, onClose }) => {
   const audioRef = useRef(null);
