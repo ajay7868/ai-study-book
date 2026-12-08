@@ -3,7 +3,8 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { renderPage } = require('../services/pdfService');
-const { getPageText, searchBookPages } = require('../services/bookTextIndexService');
+const { stampPageImage, watermarkLabel, watermarkPlacement } = require('../utils/pageWatermark');
+const { getPageText, getPageTextItems, getBookChapters, searchBookPages } = require('../services/bookTextIndexService');
 const { findBookBySlugOrId } = require('../utils/findBook');
 const { canAccessBookPage, assertCanAccessBookPage } = require('../utils/bookAccess');
 const { PDF_TEXT_SEARCH_MAX_RESULTS } = require('../utils/constants');
@@ -35,20 +36,26 @@ const getPage = asyncHandler(async (req, res) => {
     errorMessage: 'Access to this page is restricted',
   });
 
-  const rendered = await renderPage(book.pdfFile, pageNumber, book._id, {
+  const rendered = await renderPage(book, pageNumber, book._id, {
     dpr: req.query.dpr,
     format: req.query.fmt,
     version: book.pdfVersion || 1,
   });
+  const stamped = await stampPageImage(
+    rendered.buffer,
+    rendered.format,
+    watermarkLabel({ userId: req.user.id, phone: req.user.phone }),
+    watermarkPlacement(req.user.id)
+  );
 
   res.set({
-    'Content-Type': rendered.contentType,
+    'Content-Type': stamped.contentType,
     'Content-Disposition': 'inline',
-    'Cache-Control': rendered.cacheControl || 'private, max-age=0, must-revalidate',
+    'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
   });
 
-  res.send(rendered.buffer);
+  res.send(stamped.buffer);
 });
 
 // @desc    Get book reading metadata
@@ -135,7 +142,7 @@ const getOfflineManifest = asyncHandler(async (req, res) => {
     pages.push({
       page: i,
       // HiDPI bitmaps for offline reading (must match client offlineManager fallbacks).
-      url: `/api/reader/${bookIdStr}/page/${i}?dpr=2&fmt=webp`,
+      url: `/api/reader/${bookIdStr}/page/${i}?dpr=1&fmt=webp`,
     });
   }
 
@@ -168,7 +175,7 @@ const searchInBook = asyncHandler(async (req, res) => {
   const limit = Math.max(1, Math.min(PDF_TEXT_SEARCH_MAX_RESULTS, parseInt(req.query.limit, 10) || 10));
   if (!q) throw new ApiError(400, 'Search query is required');
 
-  const book = await findBookBySlugOrId(bookId, 'title totalPages previewPages isFree isPublished visibility university pdfVersion');
+  const book = await findBookBySlugOrId(bookId, 'title totalPages previewPages isFree isPublished visibility university pdfVersion pdfFile pdfStorageKey chapters chaptersReady');
   if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
 
   const hasPreviewAccess = await canAccessBookPage({
@@ -206,7 +213,7 @@ const getPageTextContent = asyncHandler(async (req, res) => {
     throw new ApiError(400, 'Invalid page number');
   }
 
-  const book = await findBookBySlugOrId(bookId, 'title totalPages previewPages isFree isPublished visibility university pdfVersion pdfFile language');
+  const book = await findBookBySlugOrId(bookId, 'title totalPages previewPages isFree isPublished visibility university pdfVersion pdfFile pdfStorageKey language');
   if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
   if (pageNumber > book.totalPages) {
     throw new ApiError(400, `Page ${pageNumber} exceeds total pages (${book.totalPages})`);
@@ -228,10 +235,63 @@ const getPageTextContent = asyncHandler(async (req, res) => {
   }));
 });
 
+// @desc    Positioned text items for the page image overlay
+// @route   GET /api/reader/:bookId/page/:pageNum/text-layer
+const getPageTextLayer = asyncHandler(async (req, res) => {
+  const { bookId, pageNum } = req.params;
+  const pageNumber = parseInt(pageNum, 10);
+  if (!Number.isFinite(pageNumber) || pageNumber < 1) {
+    throw new ApiError(400, 'Invalid page number');
+  }
+
+  const book = await findBookBySlugOrId(bookId, 'title totalPages previewPages isFree isPublished visibility university pdfVersion pdfFile pdfStorageKey language');
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
+  if (pageNumber > book.totalPages) {
+    throw new ApiError(400, `Page ${pageNumber} exceeds total pages (${book.totalPages})`);
+  }
+
+  await assertCanAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber,
+    errorMessage: 'Access to this page is restricted',
+  });
+
+  const items = await getPageTextItems(book, pageNumber);
+  res.status(200).json(new ApiResponse(200, {
+    bookId: book._id,
+    pageNumber,
+    items,
+  }));
+});
+
+// @desc    Chapter list from the PDF outline, empty when the file has none
+// @route   GET /api/reader/:bookId/chapters
+const getChapters = asyncHandler(async (req, res) => {
+  const book = await findBookBySlugOrId(
+    req.params.bookId,
+    'title totalPages previewPages isFree isPublished visibility university pdfFile pdfStorageKey pdfVersion chapters chaptersReady'
+  );
+  if (!book || !book.isPublished) throw new ApiError(404, 'Book not found');
+
+  const hasPreviewAccess = await canAccessBookPage({ book, user: req.user, pageNumber: 1 });
+  if (!hasPreviewAccess) {
+    throw new ApiError(403, 'This book is only available to enrolled university students');
+  }
+
+  const chapters = await getBookChapters(book);
+  res.status(200).json(new ApiResponse(200, {
+    bookId: book._id,
+    chapters,
+  }));
+});
+
 module.exports = {
   getPage,
   getBookInfo,
   getOfflineManifest,
   searchInBook,
   getPageTextContent,
+  getPageTextLayer,
+  getChapters,
 };

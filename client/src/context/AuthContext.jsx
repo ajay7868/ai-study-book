@@ -1,10 +1,17 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import * as authApi from '../api/authApi';
 import toast from 'react-hot-toast';
-import { auth as firebaseAuth } from '../config/firebase';
-import { signInWithPhoneNumber } from 'firebase/auth';
+import { getFirebaseAuth } from '../config/firebase';
 
 const AuthContext = createContext(null);
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
@@ -67,10 +74,17 @@ export const AuthProvider = ({ children }) => {
   }, [token]);
 
   const sendOtp = async (phone, recaptchaVerifier) => {
-    if (firebaseAuth && recaptchaVerifier) {
+    const firebaseAuth = recaptchaVerifier ? await getFirebaseAuth() : null;
+    if (firebaseAuth) {
       try {
+        const { signInWithPhoneNumber } = await import('firebase/auth');
         console.log('Attempting primary Firebase Phone Auth for:', phone);
-        const confirmation = await signInWithPhoneNumber(firebaseAuth, phone, recaptchaVerifier);
+        // shortcut: a timed-out Firebase call can still finish later; the SDK has no cancel.
+        const confirmation = await withTimeout(
+          signInWithPhoneNumber(firebaseAuth, phone, recaptchaVerifier),
+          15000,
+          'Firebase phone auth timed out'
+        );
         setConfirmationResult(confirmation);
         return { success: true, method: 'firebase' };
       } catch (error) {

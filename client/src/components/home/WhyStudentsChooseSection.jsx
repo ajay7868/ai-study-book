@@ -55,7 +55,7 @@ export default function WhyStudentsChooseSection() {
             </h2>
             <p className="text-white/60 text-sm sm:text-base leading-relaxed mb-7 max-w-xl">
               Most students read in one place, search doubts somewhere else, and revise from scattered notes.
-              StudyWithPathShala keeps the textbook, AI help, notes, quizzes, and progress connected.
+              StudyPathShala keeps the textbook, AI help, notes, quizzes, and progress connected.
             </p>
 
             <div className="grid sm:grid-cols-2 gap-4 mb-7">

@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { createRazorpayOrder, verifyRazorpaySignature } = require('../services/paymentService');
+const { activateSubscriptionPayment, failSubscriptionPayment } = require('../services/subscriptionPaymentService');
 
 // ============ PUBLIC ============
 
@@ -76,39 +77,35 @@ const verifySubscription = asyncHandler(async (req, res) => {
   const existing = await UserSubscription.findOne({ razorpayOrderId, user: req.user.id });
   if (!existing) throw new ApiError(404, 'Subscription not found');
 
-  // Idempotency
-  if (existing.status === 'active') {
+  // Idempotency (the webhook may have activated it already)
+  if (existing.status === 'active' || existing.paidAt) {
     const populated = await UserSubscription.findById(existing._id).populate('plan', 'name interval duration');
     return res.status(200).json(new ApiResponse(200, { subscription: populated }, 'Subscription already active'));
   }
 
-  if (existing.status !== 'pending') {
+  if (existing.status !== 'pending' && existing.status !== 'expired') {
     throw new ApiError(400, `Subscription is not payable (status: ${existing.status})`);
   }
 
   const isValid = verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
 
   if (!isValid) {
-    await UserSubscription.findOneAndUpdate(
-      { _id: existing._id, user: req.user.id, status: 'pending' },
-      { status: 'expired' }
-    );
+    await failSubscriptionPayment({ razorpayOrderId, reason: 'verify_signature_mismatch' });
     throw new ApiError(400, 'Payment verification failed');
   }
 
-  const subscription = await UserSubscription.findOneAndUpdate(
-    { _id: existing._id, razorpayOrderId, user: req.user.id, status: 'pending' },
-    {
-      razorpayPaymentId,
-      status: 'active',
-    },
-    { returnDocument: 'after' }
-  ).populate('plan', 'name interval duration');
+  const result = await activateSubscriptionPayment({
+    razorpayOrderId,
+    razorpayPaymentId,
+    userId: req.user.id,
+  });
+  if (!result || result.blocked) throw new ApiError(409, 'Subscription could not be updated. Please retry.');
 
-  if (!subscription) throw new ApiError(409, 'Subscription could not be updated. Please retry.');
+  const subscription = await UserSubscription.findById(result.subscription._id)
+    .populate('plan', 'name interval duration');
 
   res.status(200).json(
-    new ApiResponse(200, { subscription }, 'Subscription activated!')
+    new ApiResponse(200, { subscription }, result.alreadyActive ? 'Subscription already active' : 'Subscription activated!')
   );
 });
 

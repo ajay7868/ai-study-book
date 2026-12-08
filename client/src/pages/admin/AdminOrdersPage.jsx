@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { getAdminOrders } from '../../api/adminApi';
+import { getAdminOrders, revokeOrderAccess, unlockOrder } from '../../api/adminApi';
+import toast from 'react-hot-toast';
 import { formatPrice, formatDate } from '../../utils/formatters';
 import Loader from '../../components/common/Loader';
 import Pagination from '../../components/common/Pagination';
@@ -10,6 +11,25 @@ const AdminOrdersPage = () => {
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ page: 1, pages: 1 });
   const [statusFilter, setStatusFilter] = useState('');
+  const [busyId, setBusyId] = useState('');
+
+  const runAction = async (orderId, action) => {
+    setBusyId(orderId);
+    try {
+      if (action === 'revoke') await revokeOrderAccess(orderId);
+      else await unlockOrder(orderId);
+      toast.success(action === 'revoke' ? 'Access revoked' : 'Order marked paid');
+      const params = { page };
+      if (statusFilter) params.status = statusFilter;
+      const res = await getAdminOrders(params);
+      setOrders(res.data.data.orders);
+      setPagination(res.data.data.pagination);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Action failed');
+    } finally {
+      setBusyId('');
+    }
+  };
 
   useEffect(() => {
     const fetchOrders = async () => {
@@ -59,6 +79,7 @@ const AdminOrdersPage = () => {
                 <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Date</th>
+                <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -81,6 +102,27 @@ const AdminOrdersPage = () => {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-gray-500">{formatDate(order.createdAt)}</td>
+                  <td className="px-4 py-3">
+                    {order.status === 'paid' ? (
+                      <button
+                        type="button"
+                        disabled={busyId === order._id}
+                        onClick={() => runAction(order._id, 'revoke')}
+                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60"
+                      >
+                        Revoke access
+                      </button>
+                    ) : order.status !== 'refunded' ? (
+                      <button
+                        type="button"
+                        disabled={busyId === order._id}
+                        onClick={() => runAction(order._id, 'unlock')}
+                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 disabled:opacity-60"
+                      >
+                        Mark paid
+                      </button>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>

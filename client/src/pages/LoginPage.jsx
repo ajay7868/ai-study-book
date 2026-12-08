@@ -4,8 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import Logo from '../components/common/Logo';
 import toast from 'react-hot-toast';
 import { FiSmartphone, FiShield, FiArrowLeft, FiBookOpen, FiCpu, FiZap } from 'react-icons/fi';
-import { RecaptchaVerifier } from 'firebase/auth';
-import { auth as firebaseAuth } from '../config/firebase';
+import { getFirebaseAuth } from '../config/firebase';
 
 const LoginPage = () => {
   const [step, setStep] = useState('phone');
@@ -18,6 +17,11 @@ const LoginPage = () => {
   const returnUrl = searchParams.get('returnUrl') || '/';
   const otpRefs = useRef([]);
   const phoneRef = useRef();
+
+  // Warm up Firebase while the user types so "Send OTP" isn't delayed by the SDK download
+  useEffect(() => {
+    getFirebaseAuth();
+  }, []);
 
   // Auto-focus phone input
   useEffect(() => {
@@ -35,10 +39,12 @@ const LoginPage = () => {
     setLoading(true);
     try {
       let verifier = null;
+      const firebaseAuth = await getFirebaseAuth();
       if (firebaseAuth) {
         try {
+          const { RecaptchaVerifier } = await import('firebase/auth');
           if (window.recaptchaVerifier) {
-            try { window.recaptchaVerifier.clear(); } catch (_) {}
+            try { window.recaptchaVerifier.clear(); } catch { /* ignore */ }
           }
           window.recaptchaVerifier = new RecaptchaVerifier(firebaseAuth, 'recaptcha-container', {
             size: 'invisible',

@@ -32,7 +32,7 @@ const FONT_SIZE_ZOOM = {
 const LOCAL_STORAGE_KEY = 'readerPreferences';
 
 const DEFAULT_PREFS = {
-  readerTheme: 'light',
+  readerTheme: 'cream',
   fontSize: 'large',
   fontFamily: 'default',
   brightness: 100,

@@ -257,7 +257,7 @@ const AiPanel = ({ bookId, currentPage, isOpen, onClose }) => {
             setTimeout(() => setShowPointsAnimation(null), 2500);
           }
         }
-      } catch (err) {
+      } catch {
         addMessage('ai', 'Quiz scored locally, but points could not be recorded. Please try another quiz.');
       }
     }

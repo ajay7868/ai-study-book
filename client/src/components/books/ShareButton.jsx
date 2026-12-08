@@ -9,7 +9,7 @@ const ShareButton = ({ book }) => {
   const [copied, setCopied] = useState(false);
 
   const shareUrl = buildAbsoluteUrl(getBookPath(book));
-  const shareText = `Check out "${book.title}" by ${book.author} on StudyWithPathShala!`;
+  const shareText = `Check out "${book.title}" by ${book.author} on StudyPathShala!`;
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(shareUrl);

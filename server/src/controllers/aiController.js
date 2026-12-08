@@ -5,8 +5,12 @@ const asyncHandler = require('../utils/asyncHandler');
 const { findBookBySlugOrId } = require('../utils/findBook');
 const { assertCanAccessBookPage } = require('../utils/bookAccess');
 const { askAboutBook, summarizePage, generateQuiz, generateFlashcards, explainSimply, translateToHindi, defineWord } = require('../services/aiService');
+const { getPageText: loadStoredPageText } = require('../services/bookTextIndexService');
+const { consumeAiQuota } = require('../middleware/aiQuota');
 const AIQuizSession = require('../models/AIQuizSession');
+const QuizPass = require('../models/QuizPass');
 const { awardPoints } = require('../services/loyaltyService');
+const { enqueueRevision } = require('../services/revisionQueue');
 
 // Attach AI quota info to response data
 const withQuota = (req, data) => {
@@ -22,6 +26,7 @@ const withQuota = (req, data) => {
 };
 
 const isTransientAiError = (err) => {
+  if (err?.isNotConfigured) return false;
   if (err?.isAiTransient) return true;
   const statusCode = err?.statusCode || err?.status || err?.response?.status;
   if ([429, 502, 503, 504].includes(statusCode)) return true;
@@ -53,23 +58,31 @@ const executeAiOperation = async (operation) => {
   }
 };
 
-// Extract text from a PDF page (using pdfjs)
-const extractPageText = async (pdfPath, pageNumber) => {
-  const fs = require('fs');
-  const path = require('path');
-  const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
+const pageTextOrEmpty = async (book, pageNumber) => {
+  try {
+    return await loadStoredPageText(book, pageNumber);
+  } catch {
+    return '';
+  }
+};
 
-  const fullPath = path.resolve(pdfPath);
-  const data = new Uint8Array(fs.readFileSync(fullPath));
-  const doc = await pdfjsLib.getDocument({ data }).promise;
+const neighborText = async (book, pageNumber) => {
+  let combined = '';
+  for (let p = Math.max(1, pageNumber - 1); p <= Math.min(book.totalPages, pageNumber + 1); p++) {
+    combined += `${await pageTextOrEmpty(book, p)}\n`;
+  }
+  return combined;
+};
 
-  if (pageNumber > doc.numPages) return '';
-
-  const page = await doc.getPage(pageNumber);
-  const textContent = await page.getTextContent();
-  const text = textContent.items.map((item) => item.str).join(' ');
-  doc.destroy();
-  return text;
+const sendAiResult = async (req, res, data) => {
+  if (req.aiFeature) {
+    const usage = await consumeAiQuota(req.user.id, req.aiFeature);
+    if (req.aiQuota && usage) {
+      req.aiQuota.used = usage.requestCount;
+      req.aiQuota.remaining = Math.max(0, req.aiQuota.limit - usage.requestCount);
+    }
+  }
+  res.status(200).json(new ApiResponse(200, withQuota(req, data)));
 };
 
 // @desc    Ask AI about current book/page
@@ -91,23 +104,16 @@ const askQuestion = asyncHandler(async (req, res) => {
     });
   }
 
-  let pageText = '';
-  if (pageNumber) {
-    try {
-      pageText = await extractPageText(book.pdfFile, pageNumber);
-    } catch {
-      // If text extraction fails, proceed without page context
-    }
-  }
+  const pageText = pageNumber ? await pageTextOrEmpty(book, pageNumber) : '';
 
   const answer = await executeAiOperation(() => askAboutBook(book.title, book.author, pageText, question));
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, {
+  await sendAiResult(req, res, {
     question,
     answer,
     bookTitle: book.title,
     pageNumber: pageNumber || null,
-  })));
+  });
 });
 
 // @desc    Summarize a page
@@ -127,14 +133,14 @@ const summarize = asyncHandler(async (req, res) => {
     errorMessage: 'Purchase or subscription required to summarize this page',
   });
 
-  const pageText = await extractPageText(book.pdfFile, pageNumber);
+  const pageText = await pageTextOrEmpty(book, pageNumber);
   if (!pageText.trim()) {
     throw new ApiError(400, 'Could not extract text from this page');
   }
 
   const summary = await executeAiOperation(() => summarizePage(book.title, pageText, pageNumber));
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, { summary, pageNumber })));
+  await sendAiResult(req, res, { summary, pageNumber });
 });
 
 // @desc    Generate quiz from page(s)
@@ -154,13 +160,7 @@ const quiz = asyncHandler(async (req, res) => {
     errorMessage: 'Purchase or subscription required to generate a quiz for this page',
   });
 
-  // Extract text from current page and 2 surrounding pages for better context
-  let combinedText = '';
-  for (let p = Math.max(1, pageNumber - 1); p <= Math.min(book.totalPages, pageNumber + 1); p++) {
-    try {
-      combinedText += await extractPageText(book.pdfFile, p) + '\n';
-    } catch { /* skip */ }
-  }
+  const combinedText = await neighborText(book, pageNumber);
 
   if (!combinedText.trim()) {
     throw new ApiError(400, 'Could not extract text from these pages');
@@ -174,11 +174,11 @@ const quiz = asyncHandler(async (req, res) => {
     questions,
   });
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, {
+  await sendAiResult(req, res, {
     questions,
     pageNumber,
     quizSessionId: quizSession._id,
-  })));
+  });
 });
 
 // @desc    Submit quiz answers and award points for correct answers
@@ -201,11 +201,14 @@ const submitQuiz = asyncHandler(async (req, res) => {
   }
 
   let correctCount = 0;
+  let missedQuestion = '';
   session.questions.forEach((q, idx) => {
     const raw = answers[idx];
     const selected = Number(raw);
     if (!Number.isNaN(selected) && selected === q.correctAnswer) {
       correctCount += 1;
+    } else if (!missedQuestion) {
+      missedQuestion = q.question;
     }
   });
 
@@ -227,6 +230,16 @@ const submitQuiz = asyncHandler(async (req, res) => {
     },
   });
 
+  if (missedQuestion) {
+    await enqueueRevision({
+      userId: req.user.id,
+      bookId: session.book,
+      pageNumber: session.pageNumber,
+      reason: 'quiz',
+      text: missedQuestion,
+    });
+  }
+
   session.submittedAt = new Date();
   session.score = {
     correctCount,
@@ -234,6 +247,15 @@ const submitQuiz = asyncHandler(async (req, res) => {
     pointsAwarded: awardResult.awarded || 0,
   };
   await session.save();
+
+  if (correctCount > 0) {
+    await QuizPass.create({
+      user: req.user.id,
+      book: session.book,
+      pageNumber: session.pageNumber,
+      at: session.submittedAt,
+    });
+  }
 
   res.status(200).json(new ApiResponse(200, {
     correctCount,
@@ -260,12 +282,7 @@ const flashcards = asyncHandler(async (req, res) => {
     errorMessage: 'Purchase or subscription required to generate flashcards for this page',
   });
 
-  let combinedText = '';
-  for (let p = Math.max(1, pageNumber - 1); p <= Math.min(book.totalPages, pageNumber + 1); p++) {
-    try {
-      combinedText += await extractPageText(book.pdfFile, p) + '\n';
-    } catch { /* skip */ }
-  }
+  const combinedText = await neighborText(book, pageNumber);
 
   if (!combinedText.trim()) {
     throw new ApiError(400, 'Could not extract text from these pages');
@@ -273,7 +290,7 @@ const flashcards = asyncHandler(async (req, res) => {
 
   const cards = await executeAiOperation(() => generateFlashcards(book.title, combinedText, Math.min(count, 10)));
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, { flashcards: cards, pageNumber })));
+  await sendAiResult(req, res, { flashcards: cards, pageNumber });
 });
 
 // @desc    Explain a concept simply
@@ -288,7 +305,7 @@ const explain = asyncHandler(async (req, res) => {
 
   const explanation = await executeAiOperation(() => explainSimply(concept, bookTitle));
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, { concept, explanation })));
+  await sendAiResult(req, res, { concept, explanation });
 });
 
 // @desc    Translate page to Hindi
@@ -308,14 +325,14 @@ const translate = asyncHandler(async (req, res) => {
     errorMessage: 'Purchase or subscription required to translate this page',
   });
 
-  const pageText = await extractPageText(book.pdfFile, pageNumber);
+  const pageText = await pageTextOrEmpty(book, pageNumber);
   if (!pageText.trim()) {
     throw new ApiError(400, 'Could not extract text from this page');
   }
 
   const translated = await executeAiOperation(() => translateToHindi(pageText, book.title, language));
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, { translated, pageNumber, language })));
+  await sendAiResult(req, res, { translated, pageNumber, language });
 });
 
 // @desc    Define a word using AI
@@ -331,7 +348,7 @@ const define = asyncHandler(async (req, res) => {
 
   const definition = await executeAiOperation(() => defineWord(sanitizedWord, bookTitle));
 
-  res.status(200).json(new ApiResponse(200, withQuota(req, definition)));
+  await sendAiResult(req, res, definition);
 });
 
 // @desc    Extract raw page text (for TTS, no AI processing)
@@ -346,7 +363,7 @@ const getPageText = asyncHandler(async (req, res) => {
 
   await assertCanAccessBookPage({ book, user: req.user, pageNumber });
 
-  const pageText = await extractPageText(book.pdfFile, pageNumber);
+  const pageText = await pageTextOrEmpty(book, pageNumber);
 
   res.status(200).json(new ApiResponse(200, { text: pageText, pageNumber }));
 });

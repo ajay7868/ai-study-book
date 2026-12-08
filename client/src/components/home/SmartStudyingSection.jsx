@@ -129,11 +129,13 @@ function FeatureTile3D({
       }}
     >
       <div className={`feature-tile-inner bento-card neon-border rounded-2xl ${compact ? 'p-4' : 'p-5 sm:p-6'} h-full relative overflow-hidden`}>
-        <div className={`absolute -right-6 -top-6 w-28 h-28 ${feature.glow} rounded-full blur-2xl pointer-events-none`} />
+        {!compact && (
+          <div className={`absolute -right-6 -top-6 w-28 h-28 ${feature.glow} rounded-full blur-2xl pointer-events-none`} />
+        )}
 
         {feature.featured && !compact && (
           <div className="absolute right-4 top-4 hidden sm:block preserve-3d" aria-hidden="true">
-            <div className="feature-mini-ui glass-panel-dark rounded-lg p-2.5 w-36 float-chip shadow-xl">
+            <div className="feature-mini-ui glass-panel-dark rounded-lg p-2.5 w-36 shadow-xl">
               <p className="text-[9px] text-indigo-300 font-bold mb-1.5">AI on page 42</p>
               <div className="space-y-1">
                 <div className="h-1 bg-white/20 rounded-full" />
@@ -148,10 +150,10 @@ function FeatureTile3D({
           <Icon className={compact ? 'text-lg text-white' : 'text-xl text-white'} />
         </div>
 
-        <h3 className={`relative font-bold text-white mb-1.5 ${compact ? 'text-sm' : 'text-base sm:text-lg'}`}>
+        <h3 className={`relative font-bold text-white mb-1.5 ${compact ? 'text-base' : 'text-base sm:text-lg'}`}>
           {feature.title}
         </h3>
-        <p className={`relative text-white/55 leading-relaxed ${compact ? 'text-xs' : 'text-sm'}`}>
+        <p className="relative text-sm text-slate-200 leading-relaxed">
           {feature.desc}
         </p>
 
@@ -160,7 +162,7 @@ function FeatureTile3D({
             {['Summarize', 'Quiz me', 'Flashcards'].map((label) => (
               <span
                 key={label}
-                className="text-[10px] sm:text-xs text-center py-1.5 rounded-lg bg-white/10 border border-white/10 text-white/70 font-medium"
+                className="text-[10px] sm:text-xs text-center py-1.5 rounded-lg bg-white/10 border border-white/10 text-slate-100 font-medium"
               >
                 {label}
               </span>
@@ -190,6 +192,7 @@ function FeatureCarousel3D() {
 
   useEffect(() => {
     if (mode !== 'auto' || hoverPaused) return undefined;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
 
     let frame;
     let last = performance.now();
@@ -241,24 +244,19 @@ function FeatureCarousel3D() {
         aria-label={mode === 'auto' ? 'Smart study hub' : 'Resume auto rotation'}
         title={mode === 'focus' ? 'Resume orbit' : 'Smart study hub'}
       >
-        <div className="absolute inset-0 rounded-full bg-indigo-500/20 blur-3xl scale-150 animate-pulse-glow pointer-events-none" />
-        <div className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-full glass-panel-dark neon-border flex flex-col items-center justify-center text-center shadow-2xl shadow-indigo-500/30 transition-transform hover:scale-105">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center mb-2 shadow-lg">
+        <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-950 border border-slate-300 flex flex-col items-center justify-center text-center">
+          <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center mb-1">
             {mode === 'focus' ? (
-              <FiPlay className="text-2xl text-white ml-0.5" />
+              <FiPlay className="text-lg text-white ml-0.5" />
             ) : (
-              <FiCpu className="text-2xl text-white" />
+              <FiCpu className="text-lg text-white" />
             )}
           </div>
-          <p className="text-xs font-bold text-white tracking-wide">
-            {mode === 'focus' ? 'Resume orbit' : 'Smart Hub'}
-          </p>
-          <p className="text-[10px] text-white/45 mt-0.5">
-            {mode === 'focus' ? 'Auto spin' : `${FEATURES.length} study tools`}
+          <p className="text-xs font-bold text-white">
+            {mode === 'focus' ? 'Resume' : 'Smart Hub'}
           </p>
         </div>
       </button>
-
       <div className="feature-carousel-ring preserve-3d">
         {FEATURES.map((feature, index) => (
           <div
@@ -301,29 +299,22 @@ function FeatureCarousel3D() {
 
 export default function SmartStudyingSection() {
   return (
-    <section className="relative py-14 sm:py-18 scene-dark overflow-hidden">
-      <div className="absolute inset-0 grid-overlay opacity-50 pointer-events-none" aria-hidden="true" />
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-indigo-600/20 rounded-full blur-[120px] animate-pulse-glow pointer-events-none" />
-      <div className="absolute bottom-0 right-0 w-96 h-96 bg-purple-600/15 rounded-full blur-[100px] animate-aurora pointer-events-none" />
-
+    <section className="relative border-t border-white/15 pt-24 pb-20 sm:pt-28 sm:pb-24 scene-dark overflow-visible">
       <div className="relative max-w-7xl mx-auto px-4">
-        <div className="text-center mb-10 sm:mb-12 perspective-scene">
+        <div className="text-center mb-12 sm:mb-16">
           <div className="feature-header-3d inline-block">
-            <span className="inline-block px-4 py-1.5 glass-panel-dark text-indigo-200 text-xs font-bold tracking-widest uppercase rounded-full mb-4">
-              Why people love us
-            </span>
             <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold mb-4 leading-tight">
               <span className="text-white/90">Not just reading.</span>
               <br />
               <span className="text-gradient-hero">Smart studying.</span>
             </h2>
-            <p className="text-white/50 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
+            <p className="text-slate-200 max-w-xl mx-auto text-sm sm:text-base leading-relaxed">
               Every tool you need to read, understand, and score better — built right into the reader.
             </p>
           </div>
         </div>
 
-        <div className="hidden lg:block">
+        <div className="hidden lg:block mt-4">
           <FeatureCarousel3D />
         </div>
 
@@ -333,17 +324,6 @@ export default function SmartStudyingSection() {
           ))}
         </div>
 
-        <div className="mt-8 flex flex-wrap justify-center gap-3 perspective-scene">
-          {['Page-aware AI', 'Exam-ready notes', 'Streak tracking', 'Instant search'].map((tag, i) => (
-            <span
-              key={tag}
-              className="feature-depth-chip glass-panel-dark px-4 py-2 rounded-full text-xs font-semibold text-white/70 border border-white/10"
-              style={{ '--chip-i': i }}
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
       </div>
     </section>
   );

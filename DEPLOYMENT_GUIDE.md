@@ -56,19 +56,19 @@ sudo chown -R ubuntu:ubuntu /var/www/studywithpathshala /var/log/pm2
 ## 3. Clone and configure the app
 
 ```bash
-cd /var/www
-git clone https://github.com/ajay7868/ai-study-book.git studywithpathshala
-cd studywithpathshala
+cd /var/www/studywithpathshala
+git clone https://github.com/ajay7868/ai-study-book.git ai-study-book
+cd ai-study-book
 ```
 
-Create the backend env file:
+Create the backend env file from the production template (every key, placeholders only):
 
 ```bash
-cp server/.env.example server/.env
+cp server/production.env.example server/.env
 nano server/.env
 ```
 
-Set production values:
+At minimum set these (the API and `scripts/deploy-aws.sh` refuse placeholders for the auth, OTP/Twilio, and Razorpay keys):
 
 ```env
 NODE_ENV=production
@@ -79,8 +79,12 @@ JWT_SECRET=...
 ENCRYPTION_KEY=...
 HEALTH_SECRET=...
 OTP_MODE=random
+TWILIO_ACCOUNT_SID=AC...
+TWILIO_AUTH_TOKEN=...
+TWILIO_PHONE_NUMBER=+91...
 RAZORPAY_KEY_ID=...
 RAZORPAY_KEY_SECRET=...
+RAZORPAY_WEBHOOK_SECRET=...
 GEMINI_API_KEY=...
 ```
 
@@ -91,19 +95,16 @@ In MongoDB Atlas, allowlist the EC2 Elastic IP.
 Build the Vite app:
 
 ```bash
-cd /var/www/studywithpathshala/client
+cd /var/www/studywithpathshala/ai-study-book/client
 npm ci
-cat > .env <<'EOF'
-VITE_API_URL=/api
-VITE_RAZORPAY_KEY_ID=YOUR_RAZORPAY_PUBLIC_KEY
-EOF
-npm run build
+cp production.env.example .env.production   # set VITE_RAZORPAY_KEY_ID (public key)
+npm run build:production
 ```
 
 Start the API with PM2:
 
 ```bash
-cd /var/www/studywithpathshala/server
+cd /var/www/studywithpathshala/ai-study-book/server
 npm ci --omit=dev
 pm2 start ecosystem.config.js
 pm2 save
@@ -211,7 +212,7 @@ Add these repository secrets in GitHub:
 EC2_HOST=your_elastic_ip_or_domain
 EC2_USER=ubuntu
 EC2_SSH_KEY=<private key contents>
-EC2_APP_DIR=/var/www/studywithpathshala
+EC2_APP_DIR=/var/www/studywithpathshala/ai-study-book
 VITE_API_URL=/api
 VITE_RAZORPAY_KEY_ID=<public Razorpay key>
 VITE_ADSENSE_CLIENT=<optional>
@@ -259,7 +260,7 @@ sudo tail -f /var/log/nginx/error.log
 Rollback to a previous good commit:
 
 ```bash
-cd /var/www/studywithpathshala
+cd /var/www/studywithpathshala/ai-study-book
 git checkout <previous-good-commit>
 cd client && npm ci && npm run build
 cd ../server && npm ci --omit=dev && pm2 restart studywithpathshala-api

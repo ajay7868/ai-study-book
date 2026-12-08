@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { getTeacherBooks, deleteTeacherBook, setTeacherBookVisibility } from '../../api/teacherApi';
+import { getTeacherBooks, deleteTeacherBook, setTeacherBookVisibility, tagTeacherPyq } from '../../api/teacherApi';
+import PyqTagForm from '../../components/books/PyqTagForm';
 import Loader from '../../components/common/Loader';
 import toast from 'react-hot-toast';
 import { FiPlus, FiTrash2, FiEye, FiEyeOff, FiGlobe } from 'react-icons/fi';
@@ -80,6 +81,7 @@ const TeacherBooksPage = () => {
                     <td className="px-4 py-3">
                       <p className="font-medium text-gray-900">{book.title}</p>
                       <p className="text-xs text-gray-400">{book.author}</p>
+                      <PyqTagForm bookId={book._id} onTag={tagTeacherPyq} />
                     </td>
                     <td className="px-4 py-3 text-gray-600">
                       {book.stream?.name || '-'}

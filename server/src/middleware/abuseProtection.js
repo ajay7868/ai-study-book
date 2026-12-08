@@ -1,5 +1,7 @@
 const BlockedUser = require('../models/BlockedUser');
 const { ABUSE } = require('../utils/constants');
+const { shouldSkipGlobalIpLimit } = require('./rateLimiter');
+const { getRedisClient } = require('../config/redis');
 
 /**
  * Smart Abuse Protection Middleware
@@ -17,7 +19,8 @@ const { ABUSE } = require('../utils/constants');
  * Counting them in the same bucket as all other API calls caused normal reading to trip limits.
  */
 
-// In-memory request counters (reset periodically)
+// In-memory request counters (reset periodically). Used when REDIS_URL is unset
+// or Redis errors; with Redis the window is shared by every instance.
 const requestCounts = new Map();
 const { WINDOW_MS, MAX_REQUESTS, BLOCK_DURATIONS, CLEANUP_INTERVAL_MS } = ABUSE;
 
@@ -32,6 +35,29 @@ const cleanupInterval = setInterval(() => {
 }, CLEANUP_INTERVAL_MS);
 // Don't keep the Node.js process alive just for this housekeeping timer (helps tests exit cleanly).
 cleanupInterval.unref?.();
+
+const countInMemory = (identifier, now) => {
+  let counter = requestCounts.get(identifier);
+  if (!counter || now - counter.windowStart > WINDOW_MS) {
+    counter = { count: 0, windowStart: now };
+    requestCounts.set(identifier, counter);
+  }
+  counter.count++;
+  return counter.count;
+};
+
+const countRequest = async (identifier, now = Date.now()) => {
+  const redis = getRedisClient();
+  if (!redis) return countInMemory(identifier, now);
+  try {
+    const key = `abuse:${identifier}`;
+    const count = await redis.incr(key);
+    if (count === 1) await redis.pexpire(key, WINDOW_MS);
+    return count;
+  } catch {
+    return countInMemory(identifier, now);
+  }
+};
 
 /**
  * Check if user/IP is blocked
@@ -85,25 +111,16 @@ const checkBlocked = async (req, res, next) => {
  * Track request rate and create violations
  */
 const trackRequests = async (req, res, next) => {
-  const url = (req.originalUrl || req.url || '').split('?')[0];
-  if (/\/api\/reader\/[^/]+\/page\/\d+/.test(url)) {
+  if (shouldSkipGlobalIpLimit(req)) {
     return next();
   }
 
   const ip = req.ip || req.connection?.remoteAddress;
   const userId = req.user?.id;
   const identifier = userId ? `user:${userId}` : `ip:${ip}`;
-  const now = Date.now();
+  const count = await countRequest(identifier);
 
-  // Get or create counter
-  let counter = requestCounts.get(identifier);
-  if (!counter || now - counter.windowStart > WINDOW_MS) {
-    counter = { count: 0, windowStart: now };
-    requestCounts.set(identifier, counter);
-  }
-  counter.count++;
-
-  if (counter.count > MAX_REQUESTS) {
+  if (count > MAX_REQUESTS) {
     try {
       const blockIdentifier = userId ? userId.toString() : ip;
       const blockType = userId ? 'user' : 'ip';
@@ -183,4 +200,4 @@ const unblockUser = async (req, res) => {
   });
 };
 
-module.exports = { checkBlocked, trackRequests, getBlockedUsers, unblockUser };
+module.exports = { checkBlocked, trackRequests, getBlockedUsers, unblockUser, countRequest };

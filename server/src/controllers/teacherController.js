@@ -10,8 +10,15 @@ const asyncHandler = require('../utils/asyncHandler');
 const { generateToken } = require('../services/tokenService');
 const { getPageCount } = require('../services/pdfService');
 const { scheduleBookTextIndex } = require('../services/bookTextIndexService');
-const { schedulePdfSync } = require('../services/bookAssetService');
+const {
+  storeUploadedBookFiles,
+  commitUploadedBookFiles,
+  deleteCoverFiles,
+  stageCoverReplacement,
+} = require('../services/bookAssetService');
+const { cleanupDeletedBook } = require('../services/bookCleanupService');
 const logger = require('../config/logger');
+const mongoose = require('mongoose');
 
 // ============ AUTH ============
 
@@ -169,7 +176,7 @@ const uploadBook = asyncHandler(async (req, res) => {
     visibility, stream, semester, course,
   } = req.body;
 
-  if (!req.files || !req.files.pdfFile) throw new ApiError(400, 'PDF file is required');
+  if (!req.files || !req.files.pdfFile) throw new ApiError(400, 'Book file (PDF, EPUB, or TXT) is required');
 
   // Validate stream/semester/course belong to teacher's university
   if (stream) {
@@ -197,13 +204,16 @@ const uploadBook = asyncHandler(async (req, res) => {
 
   const bookVisibility = visibility || 'private';
 
+  const bookId = new mongoose.Types.ObjectId();
+  const stored = await storeUploadedBookFiles(req, { bookId, pdfFile, coverImage });
   const book = await Book.create({
+    _id: bookId,
     title,
     author: author || req.user.name,
     description,
     category,
-    pdfFile: pdfFile.path,
-    coverImage: coverImage ? `covers/${coverImage.filename}` : '',
+    ...stored,
+    coverImage: stored.coverImage || '',
     totalPages,
     previewPages: previewPages || 5,
     isFree: true,
@@ -220,9 +230,10 @@ const uploadBook = asyncHandler(async (req, res) => {
     pdfVersion: 1,
   });
 
+  commitUploadedBookFiles(req);
+
   await Teacher.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: 1 } });
   scheduleBookTextIndex(book._id, { force: true });
-  schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
 
   res.status(201).json(new ApiResponse(201, { book }, 'Book uploaded. Pending approval.'));
 });
@@ -241,17 +252,17 @@ const updateMyBook = asyncHandler(async (req, res) => {
   if (semester !== undefined) book.semester = semester || null;
   if (course !== undefined) book.course = course || null;
 
-  if (req.files && req.files.coverImage) {
-    book.coverImage = `covers/${req.files.coverImage[0].filename}`;
-  }
-
+  const oldCover = await stageCoverReplacement(req, book);
   await book.save();
+  commitUploadedBookFiles(req);
+  if (oldCover) await deleteCoverFiles(oldCover);
   res.status(200).json(new ApiResponse(200, { book }, 'Book updated'));
 });
 
 const deleteMyBook = asyncHandler(async (req, res) => {
   const book = await Book.findOneAndDelete({ _id: req.params.id, teacher: req.user.id });
   if (!book) throw new ApiError(404, 'Book not found or not yours');
+  await cleanupDeletedBook(book);
   await Teacher.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: -1 } });
   res.status(200).json(new ApiResponse(200, null, 'Book deleted'));
 });

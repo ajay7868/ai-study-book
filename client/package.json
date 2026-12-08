@@ -33,5 +33,10 @@
     "globals": "^16.5.0",
     "tailwindcss": "^4.2.1",
     "vite": "^6.4.1"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "^1.13.6"
+    }
   }
 }

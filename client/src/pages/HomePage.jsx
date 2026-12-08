@@ -88,15 +88,15 @@ const HomePage = () => {
   return (
     <div className="min-h-screen bg-white">
       <SEO
-        title="StudyWithPathShala"
-        description="StudyWithPathShala is an AI-powered ebook platform and online book library for students. Read ebooks, textbooks, free books, notes, and study materials with highlights, quizzes, flashcards, and an AI study assistant."
+        title="StudyPathShala"
+        description="StudyPathShala is an AI-powered ebook platform and online book library for students. Read ebooks, textbooks, free books, notes, and study materials with highlights, quizzes, flashcards, and an AI study assistant."
         keywords={`${DEFAULT_SEO_KEYWORDS}, best ebook platform for students, online book platform India, AI ebook reader, college books online`}
         url="/"
         jsonLd={buildHomePageJsonLd(SITE_URL)}
       />
 
       {/* ===== HERO ===== */}
-      <section className="relative overflow-hidden hero-mesh shimmer-overlay min-h-[78vh] flex flex-col">
+      <section className="relative overflow-hidden hero-mesh min-h-[78vh] flex flex-col">
         <div className="absolute inset-0 grid-overlay opacity-30 pointer-events-none" aria-hidden="true" />
 
         <div className="relative flex-1 max-w-7xl mx-auto px-4 pt-12 pb-16 sm:pt-16 sm:pb-20 w-full">
@@ -114,7 +114,7 @@ const HomePage = () => {
                 </span>
               </h1>
 
-              <p className="text-base sm:text-lg text-white/75 mb-8 max-w-lg mx-auto lg:mx-0 leading-relaxed">
+              <p className="text-base sm:text-lg text-slate-100 mb-8 max-w-lg mx-auto lg:mx-0 leading-relaxed">
                 India's smartest ebook platform for active learning. Read textbooks and literature with
                 <span className="text-white font-semibold"> AI tools</span>,
                 highlights, notes, quizzes, flashcards, and progress tracking — all in your browser.
@@ -123,7 +123,7 @@ const HomePage = () => {
               <div className="grid grid-cols-3 gap-2 max-w-lg mx-auto lg:mx-0 mb-7">
                 {['Read', 'Understand', 'Revise'].map((step, index) => (
                   <div key={step} className="glass-panel-dark rounded-2xl p-3 text-center">
-                    <p className="text-[10px] text-indigo-200 font-bold">0{index + 1}</p>
+                    <p className="text-[10px] text-indigo-100 font-bold">0{index + 1}</p>
                     <p className="text-xs sm:text-sm text-white font-semibold">{step}</p>
                   </div>
                 ))}
@@ -145,7 +145,7 @@ const HomePage = () => {
                 </Link>
               </div>
 
-              <div className="flex items-center justify-center lg:justify-start gap-2 text-white/45 text-xs">
+              <div className="flex items-center justify-center lg:justify-start gap-2 text-slate-200 text-xs">
                 <FiStar className="text-yellow-400" />
                 <span>Trusted by 10,000+ active readers across India</span>
               </div>
@@ -172,8 +172,9 @@ const HomePage = () => {
 
       {/* ===== CONTINUE READING (authenticated) ===== */}
       {continueReading.length > 0 && (
-        <section className="py-10 sm:py-12 bg-gradient-to-b from-white to-gray-50">
-          <div className="max-w-7xl mx-auto px-4">
+        <section className="relative py-12 sm:py-16 room-paper overflow-visible">
+          <div className="room-floor" aria-hidden="true" />
+          <div className="relative max-w-7xl mx-auto px-4">
             <div className="flex items-center gap-3 mb-5">
               <div className="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center">
                 <FiBookOpen className="text-indigo-600 text-sm" />
@@ -182,47 +183,58 @@ const HomePage = () => {
                 <h2 className="text-xl font-bold text-gray-900">
                   Welcome back{user?.name ? `, ${user.name}` : ''}!
                 </h2>
-                <p className="text-xs text-gray-500">Pick up where you left off</p>
+                <p className="text-xs text-gray-600">Pick up where you left off</p>
               </div>
             </div>
-            <BookGrid books={continueReading} />
+            <div className="room-stage">
+              <div className="room-plane">
+                <BookGrid books={continueReading} />
+              </div>
+            </div>
           </div>
         </section>
       )}
 
       {/* ===== AI RECOMMENDATIONS (authenticated) ===== */}
       {isAuthenticated && (
-        <section className="py-10 sm:py-12 bg-white">
-          <div className="max-w-7xl mx-auto px-4">
-            <RecommendationCarousel />
+        <section className="relative py-12 sm:py-16 room-paper overflow-visible">
+          <div className="room-floor" aria-hidden="true" />
+          <div className="relative max-w-7xl mx-auto px-4 room-stage">
+            <div className="room-plane">
+              <RecommendationCarousel />
+            </div>
           </div>
         </section>
       )}
 
       {/* ===== CATEGORIES ===== */}
       {categories.length > 0 && (
-        <section className="py-12 bg-gray-50">
-          <div className="max-w-7xl mx-auto px-4">
+        <section className="relative py-14 room-night overflow-visible">
+          <div className="room-floor" aria-hidden="true" />
+          <div className="relative max-w-7xl mx-auto px-4">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Explore Categories</h2>
-              <Link to="/books" className="text-indigo-600 hover:text-indigo-700 text-sm font-medium flex items-center gap-1">
+              <h2 className="text-xl sm:text-2xl font-bold text-white">Explore Categories</h2>
+              <Link to="/books" className="text-indigo-100 hover:text-white text-sm font-medium flex items-center gap-1">
                 All books <FiChevronRight className="text-xs" />
               </Link>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-              {categories.map((cat) => (
-                <Link
-                  key={cat._id}
-                  to={getCategoryPath(cat)}
-                  className="group bg-white border border-gray-200 rounded-2xl p-4 text-center hover:border-indigo-300 hover:shadow-md transition-all"
-                >
-                  <div className="w-12 h-12 mx-auto mb-3 bg-gradient-to-br from-indigo-100 to-purple-100 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <FiBookOpen className="text-indigo-600" />
-                  </div>
-                  <h3 className="font-semibold text-gray-900 text-sm">{cat.name}</h3>
-                  <p className="text-xs text-gray-400 mt-0.5">{cat.bookCount} books</p>
-                </Link>
-              ))}
+            <div className="room-stage">
+              <div className="room-plane grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {categories.map((cat, index) => (
+                  <Link
+                    key={cat._id}
+                    to={getCategoryPath(cat)}
+                    className="room-card group bento-card rounded-2xl p-4 text-center"
+                    style={{ '--room-z': `${12 + (index % 3) * 16}px` }}
+                  >
+                    <div className="w-12 h-12 mx-auto mb-3 bg-white/10 rounded-xl flex items-center justify-center">
+                      <FiBookOpen className="text-indigo-100" />
+                    </div>
+                    <h3 className="font-semibold text-white text-sm">{cat.name}</h3>
+                    <p className="text-xs text-slate-200 mt-0.5">{cat.bookCount} books</p>
+                  </Link>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -230,76 +242,91 @@ const HomePage = () => {
 
       {/* ===== LATEST BOOKS ===== */}
       {featuredBooks.length > 0 && (
-        <section className="py-12 bg-white">
-          <div className="max-w-7xl mx-auto px-4">
+        <section className="relative py-14 room-paper overflow-visible">
+          <div className="room-floor" aria-hidden="true" />
+          <div className="relative max-w-7xl mx-auto px-4">
             <div className="flex items-center justify-between mb-6">
               <div>
                 <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Latest Books</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Fresh additions to the library</p>
+                <p className="text-xs text-gray-600 mt-0.5">Fresh additions to the library</p>
               </div>
-              <Link to="/books" className="px-4 py-2 bg-indigo-50 text-indigo-600 text-sm font-medium rounded-xl hover:bg-indigo-100 transition-colors flex items-center gap-1">
+              <Link to="/books" className="px-4 py-2 bg-indigo-50 text-indigo-700 text-sm font-medium rounded-xl hover:bg-indigo-100 transition-colors flex items-center gap-1">
                 View all <FiArrowRight className="text-xs" />
               </Link>
             </div>
-            <BookGrid books={featuredBooks} />
+            <div className="room-stage">
+              <div className="room-plane">
+                <BookGrid books={featuredBooks} />
+              </div>
+            </div>
           </div>
         </section>
       )}
 
       {/* ===== FREE BOOKS ===== */}
       {freeBooks.length > 0 && (
-        <section className="py-12 bg-gradient-to-b from-gray-50 to-white">
-          <div className="max-w-7xl mx-auto px-4">
+        <section className="relative py-14 room-shelf overflow-visible">
+          <div className="room-floor room-floor-green" aria-hidden="true" />
+          <div className="relative max-w-7xl mx-auto px-4">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-                  <FiUnlock className="text-green-600 text-sm" />
+                  <FiUnlock className="text-green-700 text-sm" />
                 </div>
                 <div>
                   <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Free Books</h2>
-                  <p className="text-xs text-gray-500 mt-0.5">Start reading without any cost</p>
+                  <p className="text-xs text-gray-600 mt-0.5">Start reading without any cost</p>
                 </div>
               </div>
-              <Link to="/books?isFree=true" className="px-4 py-2 bg-green-50 text-green-700 text-sm font-medium rounded-xl hover:bg-green-100 transition-colors flex items-center gap-1">
+              <Link to="/books?isFree=true" className="px-4 py-2 bg-green-50 text-green-800 text-sm font-medium rounded-xl hover:bg-green-100 transition-colors flex items-center gap-1">
                 See all <FiArrowRight className="text-xs" />
               </Link>
             </div>
-            <BookGrid books={freeBooks} />
+            <div className="room-stage">
+              <div className="room-plane">
+                <BookGrid books={freeBooks} />
+              </div>
+            </div>
           </div>
         </section>
       )}
 
       {/* ===== TRUST STATS ===== */}
-      <section className="py-10 sm:py-12 mesh-bg">
-        <div className="max-w-5xl mx-auto px-4">
+      <section className="relative py-12 sm:py-16 mesh-bg overflow-visible">
+        <div className="room-floor" aria-hidden="true" />
+        <div className="relative max-w-5xl mx-auto px-4">
           <div className="text-center mb-6">
-            <span className="inline-block px-3 py-1 bg-white/70 text-indigo-600 text-xs font-bold rounded-full mb-2">
+            <span className="inline-block px-3 py-1 bg-white/80 text-indigo-700 text-xs font-bold rounded-full mb-2">
               PLATFORM SNAPSHOT
             </span>
             <h2 className="text-xl sm:text-2xl font-extrabold text-gray-900">Trusted study scale</h2>
-            <p className="text-sm text-gray-500 mt-2">
+            <p className="text-sm text-gray-600 mt-2">
               A growing study library with AI tools, progress tracking, and daily student activity.
             </p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 perspective-scene">
-            {stats.map(({ label, value, icon: Icon }) => (
-              <div key={label} className="glass-panel depth-card rounded-2xl p-5 text-center">
+          <div className="room-stage">
+            <div className="room-plane grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+            {stats.map(({ label, value, icon: Icon }, index) => (
+              <div key={label} className="room-card glass-panel depth-card rounded-2xl p-5 text-center" style={{ '--room-z': `${20 + index * 10}px` }}>
                 <div className="w-11 h-11 mx-auto mb-3 bg-indigo-500/10 ring-1 ring-indigo-500/20 rounded-xl flex items-center justify-center">
                   <Icon className="text-indigo-600 text-lg" />
                 </div>
                 <p className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">{value}</p>
-                <p className="text-xs text-gray-500 mt-1">{label}</p>
+                <p className="text-xs text-gray-600 mt-1">{label}</p>
               </div>
             ))}
+            </div>
           </div>
         </div>
       </section>
 
       {/* ===== CTA BANNER ===== */}
       {!isAuthenticated && (
-        <section className="py-16 sm:py-20">
-          <div className="max-w-4xl mx-auto px-4">
-            <div className="relative overflow-hidden bg-gradient-to-r from-indigo-600 to-purple-600 rounded-3xl p-8 sm:p-12 text-center">
+        <section className="relative py-16 sm:py-20 room-night overflow-visible">
+          <div className="room-floor" aria-hidden="true" />
+          <div className="relative max-w-4xl mx-auto px-4 room-stage">
+            <div className="room-plane">
+            <div className="room-card relative overflow-hidden bg-indigo-700 rounded-3xl p-8 sm:p-12 text-center" style={{ '--room-z': '48px' }}>
               <div className="absolute inset-0 opacity-10">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full blur-3xl" />
                 <div className="absolute bottom-0 left-0 w-48 h-48 bg-yellow-400 rounded-full blur-3xl" />
@@ -308,8 +335,8 @@ const HomePage = () => {
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">
                   Ready to study smarter?
                 </h2>
-                <p className="text-white/80 mb-6 max-w-md mx-auto text-sm sm:text-base">
-                  Join thousands of students who read, learn, and score better with StudyWithPathShala.
+                <p className="text-slate-100 mb-6 max-w-md mx-auto text-sm sm:text-base">
+                  Join thousands of students who read, learn, and score better with StudyPathShala.
                 </p>
                 <div className="flex flex-col sm:flex-row gap-3 justify-center">
                   <Link
@@ -327,6 +354,7 @@ const HomePage = () => {
                 </div>
               </div>
             </div>
+            </div>
           </div>
         </section>
       )}
@@ -336,7 +364,7 @@ const HomePage = () => {
       {/* ===== VENDOR CTA ===== */}
       <section className="py-10 bg-gray-50 border-t border-gray-200">
         <div className="max-w-4xl mx-auto px-4 text-center">
-          <p className="text-gray-500 text-sm mb-2">Are you a publisher or author?</p>
+          <p className="text-gray-700 text-sm mb-2">Are you a publisher or author?</p>
           <Link
             to="/sell-books"
             className="inline-flex items-center gap-2 text-indigo-600 font-semibold hover:text-indigo-700 text-sm"
@@ -357,7 +385,7 @@ const HomePage = () => {
               <Link to="/sell-books" className="hover:text-white transition-colors">Sell Books</Link>
             </div>
             <p className="text-xs text-gray-500">
-              &copy; {new Date().getFullYear()} StudyWithPathShala
+              &copy; {new Date().getFullYear()} StudyPathShala
             </p>
           </div>
         </div>

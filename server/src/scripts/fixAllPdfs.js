@@ -31,7 +31,7 @@ async function getFont() {
 async function extractTextFromPdf(pdfPath) {
   const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
   const data = new Uint8Array(fs.readFileSync(pdfPath));
-  const doc = await pdfjsLib.getDocument({ data }).promise;
+  const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   let fullText = '';
   // Skip page 1 (title page) and extract from page 2 onwards
   const startPage = doc.numPages > 1 ? 2 : 1;
@@ -62,7 +62,7 @@ async function createPdfWithFont(text, outputPath, title, author, fontPath) {
     doc.moveDown(0.8);
     doc.fontSize(14).fillColor('#666').text(`by ${author}`, { align: 'center' });
     doc.moveDown(2);
-    doc.fontSize(9).fillColor('#aaa').text('StudyWithPathShala', { align: 'center' });
+    doc.fontSize(9).fillColor('#aaa').text('StudyPathShala', { align: 'center' });
     doc.addPage();
 
     // Content
@@ -88,7 +88,7 @@ async function createPdfWithFont(text, outputPath, title, author, fontPath) {
 async function getPageCount(pdfPath) {
   const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
   const data = new Uint8Array(fs.readFileSync(pdfPath));
-  const d = await pdfjsLib.getDocument({ data }).promise;
+  const d = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   const c = d.numPages;
   d.destroy();
   return c;

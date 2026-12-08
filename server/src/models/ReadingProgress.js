@@ -21,6 +21,10 @@ const readingProgressSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    pagesVisited: {
+      type: [Number],
+      default: [],
+    },
     isCompleted: {
       type: Boolean,
       default: false,

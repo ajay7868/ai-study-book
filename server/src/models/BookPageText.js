@@ -23,6 +23,20 @@ const bookPageTextSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    textItems: {
+      type: [{
+        str: { type: String, default: '' },
+        x: Number,
+        y: Number,
+        w: Number,
+        h: Number,
+      }],
+      default: undefined,
+    },
+    textItemsReady: {
+      type: Boolean,
+      default: false,
+    },
     language: {
       type: String,
       default: 'en',
@@ -54,6 +68,13 @@ const bookPageTextSchema = new mongoose.Schema(
 );
 
 bookPageTextSchema.index({ book: 1, bookVersion: 1, pageNumber: 1 }, { unique: true });
-bookPageTextSchema.index({ text: 'text' });
+// MongoDB reads a doc's `language` field as its text-index language by default and
+// rejects inserts for codes it can't stem (hi, mr, bn, ta, ...). Point the override at
+// a field that never exists and index every page without stemming or stop words.
+// Existing deployments: see services/textIndexService.js (runs on startup).
+bookPageTextSchema.index(
+  { text: 'text' },
+  { default_language: 'none', language_override: 'textIndexLanguage' }
+);
 
 module.exports = mongoose.model('BookPageText', bookPageTextSchema);

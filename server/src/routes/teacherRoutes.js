@@ -12,6 +12,7 @@ const { teacherAuth } = require('../middleware/teacherMiddleware');
 const { bookUpload, validateFileContent } = require('../middleware/uploadMiddleware');
 const { authLimiter } = require('../middleware/rateLimiter');
 const { validateObjectId } = require('../middleware/validate');
+const { addPyqTag } = require('../controllers/pyqController');
 
 // Public
 router.post('/login', authLimiter, teacherLogin);
@@ -23,6 +24,7 @@ router.put('/me', teacherAuth, updateTeacherProfile);
 
 // Books
 router.get('/books', teacherAuth, getMyBooks);
+router.post('/books/:id/pyq', teacherAuth, validateObjectId('id'), addPyqTag);
 router.post('/books', teacherAuth, bookUpload, validateFileContent, uploadBook);
 router.put('/books/:id', teacherAuth, validateObjectId('id'), bookUpload, validateFileContent, updateMyBook);
 router.delete('/books/:id', teacherAuth, validateObjectId('id'), deleteMyBook);

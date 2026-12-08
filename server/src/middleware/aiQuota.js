@@ -49,12 +49,25 @@ const getUserTier = async (userId) => {
  */
 const getDailyUsage = async (userId) => {
   const today = getToday();
+  return AIUsage.findOneAndUpdate(
+    { user: userId, date: today },
+    { $setOnInsert: { user: userId, date: today, requestCount: 0 } },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+  );
+};
 
-  let usage = await AIUsage.findOne({ user: userId, date: today });
-  if (!usage) {
-    usage = await AIUsage.create({ user: userId, date: today, requestCount: 0 });
-  }
-  return usage;
+const consumeAiQuota = async (userId, feature) => {
+  if (DISABLE_AI_QUOTA) return null;
+  const today = getToday();
+  const breakdownField = `breakdown.${feature}`;
+  return AIUsage.findOneAndUpdate(
+    { user: userId, date: today },
+    {
+      $inc: { requestCount: 1, [breakdownField]: 1 },
+      $setOnInsert: { user: userId, date: today },
+    },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+  );
 };
 
 /**
@@ -91,27 +104,20 @@ const aiQuota = (feature) => asyncHandler(async (req, res, next) => {
     throw new ApiError(403, `${feature} is available for subscribed users. Upgrade to access this feature.`);
   }
 
-  // Get current usage
   const usage = await getDailyUsage(userId);
 
-  // Check quota
   if (usage.requestCount >= dailyLimit) {
     const tierName = tier === 'FREE' ? 'free' : tier === 'SUBSCRIBED' ? 'subscribed' : 'premium';
     throw new ApiError(429, `Daily AI limit reached (${dailyLimit} requests for ${tierName} users). Resets at midnight UTC.`);
   }
 
-  // Increment usage atomically
-  const breakdownField = `breakdown.${feature}`;
-  await AIUsage.findByIdAndUpdate(usage._id, {
-    $inc: { requestCount: 1, [breakdownField]: 1 },
-  });
-
-  // Attach quota info to request for response headers
+  // Counted only after the model responds. See consumeAiQuota.
+  req.aiFeature = feature;
   req.aiQuota = {
     tier,
-    used: usage.requestCount + 1,
+    used: usage.requestCount,
     limit: dailyLimit,
-    remaining: dailyLimit - usage.requestCount - 1,
+    remaining: dailyLimit - usage.requestCount,
   };
 
   next();
@@ -152,4 +158,4 @@ const getUsageStats = async (userId) => {
   };
 };
 
-module.exports = { aiQuota, getUsageStats, getUserTier };
+module.exports = { aiQuota, getUsageStats, getUserTier, consumeAiQuota, getDailyUsage };

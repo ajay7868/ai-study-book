@@ -10,6 +10,7 @@ const { checkBlocked, trackRequests } = require('./middleware/abuseProtection');
 const requestLogger = require('./middleware/requestLogger');
 const { generateCsrfToken, csrfProtection } = require('./middleware/csrfProtection');
 const errorHandler = require('./middleware/errorHandler');
+const { coverFallback } = require('./middleware/coverFallback');
 const config = require('./utils/constants');
 
 // Import routes
@@ -51,6 +52,7 @@ const universityRoutes = require('./routes/universityRoutes');
 const teacherRoutes = require('./routes/teacherRoutes');
 const studentUniversityRoutes = require('./routes/studentUniversityRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
+const revisionRoutes = require('./routes/revisionRoutes');
 const loyaltyRoutes = require('./routes/loyaltyRoutes');
 const feedbackRoutes = require('./routes/feedbackRoutes');
 const forumRoutes = require('./routes/forumRoutes');
@@ -94,21 +96,28 @@ app.use(helmet({
   },
 }));
 const devClientOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+const prodClientOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
 
 app.use(cors({
   origin:
     process.env.NODE_ENV === 'production'
-      ? process.env.CLIENT_URL
+      ? (prodClientOrigins.length <= 1 ? (prodClientOrigins[0] || false) : prodClientOrigins)
       : devClientOrigins,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Health-Secret'],
 }));
 
 // Rate limiting (disabled in development)
 if (process.env.NODE_ENV === 'production') {
   app.use(globalLimiter);
 }
+
+// Razorpay signs the raw body. Parse this path before JSON so the bytes stay intact.
+app.use('/api/orders/webhook', express.raw({ type: 'application/json' }));
 
 // Body parsing — file uploads handled by multer with separate limits
 app.use(express.json({ limit: config.BODY_SIZE_LIMIT }));
@@ -138,7 +147,11 @@ if (process.env.NODE_ENV === 'development') {
 app.use(requestLogger);
 
 // Serve cover images statically (books PDFs are NOT served statically)
-app.use('/uploads/covers', express.static(path.join(__dirname, '..', 'uploads', 'covers')));
+const uploadRoot = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.join(__dirname, '..', 'uploads');
+app.use('/uploads/covers', express.static(path.join(uploadRoot, 'covers')));
+app.get('/uploads/covers/:file', coverFallback(path.join(uploadRoot, 'covers')));
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -179,6 +192,7 @@ app.use('/api/university', universityRoutes);
 app.use('/api/teacher', teacherRoutes);
 app.use('/api/university-access', studentUniversityRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/revision', revisionRoutes);
 app.use('/api/loyalty', loyaltyRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/forum', forumRoutes);

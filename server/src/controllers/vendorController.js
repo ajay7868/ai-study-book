@@ -10,7 +10,18 @@ const { generateToken } = require('../services/tokenService');
 const { generateOtp, sendOtpSms } = require('../services/otpService');
 const { getPageCount } = require('../services/pdfService');
 const { scheduleBookTextIndex } = require('../services/bookTextIndexService');
-const { schedulePdfSync } = require('../services/bookAssetService');
+const {
+  storeUploadedBookFiles,
+  commitUploadedBookFiles,
+  deleteCoverFiles,
+  stageCoverReplacement,
+} = require('../services/bookAssetService');
+const { cleanupDeletedBook } = require('../services/bookCleanupService');
+const mongoose = require('mongoose');
+const ReadingProgress = require('../models/ReadingProgress');
+const Doubt = require('../models/Doubt');
+const Bookmark = require('../models/Bookmark');
+const { cleanupUploadedFiles } = require('../middleware/uploadMiddleware');
 
 // ============ AUTH ============
 
@@ -165,16 +176,25 @@ const getMe = asyncHandler(async (req, res) => {
 // @route   PUT /api/vendor/me
 const updateMe = asyncHandler(async (req, res) => {
   const { name, phone, businessName, description, website, bankDetails } = req.body;
-  const update = {};
-  if (name) update.name = name;
-  if (phone) update.phone = phone;
-  if (businessName) update.businessName = businessName;
-  if (description !== undefined) update.description = description;
-  if (website !== undefined) update.website = website;
-  if (bankDetails) update.bankDetails = bankDetails;
+  const vendor = await Vendor.findById(req.user.id);
+  if (!vendor) throw new ApiError(404, 'Vendor not found');
 
-  const vendor = await Vendor.findByIdAndUpdate(req.user.id, update, { returnDocument: 'after' }).select('-password');
-  res.status(200).json(new ApiResponse(200, { vendor }, 'Profile updated'));
+  if (name) vendor.name = name;
+  if (phone) vendor.phone = phone;
+  if (businessName) vendor.businessName = businessName;
+  if (description !== undefined) vendor.description = description;
+  if (website !== undefined) vendor.website = website;
+  if (bankDetails && typeof bankDetails === 'object') {
+    vendor.bankDetails = {
+      ...(vendor.bankDetails?.toObject?.() || vendor.bankDetails || {}),
+      ...bankDetails,
+    };
+  }
+
+  await vendor.save();
+  const safeVendor = vendor.toObject();
+  delete safeVendor.password;
+  res.status(200).json(new ApiResponse(200, { vendor: safeVendor }, 'Profile updated'));
 });
 
 // ============ VENDOR BOOKS ============
@@ -207,30 +227,52 @@ const getMyBooks = asyncHandler(async (req, res) => {
 const uploadBook = asyncHandler(async (req, res) => {
   const { title, author, description, category, isFree, price, previewPages } = req.body;
 
-  if (!req.files || !req.files.pdfFile) throw new ApiError(400, 'PDF file is required');
+  if (!req.files || !req.files.pdfFile) {
+    cleanupUploadedFiles(req.files);
+    throw new ApiError(400, 'Book file (PDF, EPUB, or TXT) is required');
+  }
+  if (!title || !String(title).trim() || !category) {
+    cleanupUploadedFiles(req.files);
+    throw new ApiError(400, 'Title and category are required');
+  }
 
   const pdfFile = req.files.pdfFile[0];
   const coverImage = req.files.coverImage ? req.files.coverImage[0] : null;
-  const totalPages = await getPageCount(pdfFile.path);
+  let totalPages;
+  try {
+    totalPages = await getPageCount(pdfFile.path);
+  } catch {
+    cleanupUploadedFiles(req.files);
+    throw new ApiError(400, 'Failed to process PDF. Ensure it is a valid, uncorrupted PDF file.');
+  }
 
-  const book = await Book.create({
-    title, author: author || req.user.name, description, category,
-    pdfFile: pdfFile.path,
-    coverImage: coverImage ? `covers/${coverImage.filename}` : '',
-    totalPages,
-    previewPages: previewPages || 5,
-    isFree: isFree === 'true',
-    price: isFree === 'true' ? 0 : parseInt(price) || 0,
-    vendor: req.user.id,
-    approvalStatus: 'pending', // Needs admin approval
-    isPublished: false, // Not live until approved
-    pdfVersion: 1,
-  });
+  const bookId = new mongoose.Types.ObjectId();
+  let book;
+  try {
+    const stored = await storeUploadedBookFiles(req, { bookId, pdfFile, coverImage });
+    book = await Book.create({
+      _id: bookId,
+      title, author: author || req.user.name, description, category,
+      ...stored,
+      coverImage: stored.coverImage || '',
+      totalPages,
+      previewPages: previewPages || 5,
+      isFree: isFree === 'true',
+      price: isFree === 'true' ? 0 : parseInt(price) || 0,
+      vendor: req.user.id,
+      approvalStatus: 'pending', // Needs admin approval
+      isPublished: false, // Not live until approved
+      pdfVersion: 1,
+    });
+  } catch (err) {
+    cleanupUploadedFiles(req.files);
+    throw err;
+  }
+  commitUploadedBookFiles(req);
 
   // Update vendor book count
   await Vendor.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: 1 } });
   scheduleBookTextIndex(book._id, { force: true });
-  schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
 
   res.status(201).json(new ApiResponse(201, { book }, 'Book uploaded. Pending admin approval.'));
 });
@@ -250,11 +292,10 @@ const updateMyBook = asyncHandler(async (req, res) => {
   if (price !== undefined) book.price = parseInt(price) || 0;
   if (previewPages) book.previewPages = parseInt(previewPages) || 5;
 
-  if (req.files && req.files.coverImage) {
-    book.coverImage = `covers/${req.files.coverImage[0].filename}`;
-  }
-
+  const oldCover = await stageCoverReplacement(req, book);
   await book.save();
+  commitUploadedBookFiles(req);
+  if (oldCover) await deleteCoverFiles(oldCover);
   res.status(200).json(new ApiResponse(200, { book }, 'Book updated'));
 });
 
@@ -263,18 +304,81 @@ const updateMyBook = asyncHandler(async (req, res) => {
 const deleteMyBook = asyncHandler(async (req, res) => {
   const book = await Book.findOneAndDelete({ _id: req.params.id, vendor: req.user.id });
   if (!book) throw new ApiError(404, 'Book not found or not yours');
+  await cleanupDeletedBook(book);
   await Vendor.findByIdAndUpdate(req.user.id, { $inc: { totalBooks: -1 } });
   res.status(200).json(new ApiResponse(200, null, 'Book deleted'));
 });
 
 // ============ DASHBOARD ============
 
+const readFraction = (row, totalPages) => {
+  const total = Math.max(Number(totalPages) || 1, 1);
+  const visited = Array.isArray(row.pagesVisited) ? row.pagesVisited.length : 0;
+  if (visited > 0) return visited / total;
+  return (Number(row.lastPageRead) || 0) / total;
+};
+
+const topPages = (rows, bookId) => rows
+  .filter((row) => String(row._id.book) === String(bookId))
+  .sort((a, b) => b.count - a.count || a._id.pageNumber - b._id.pageNumber)
+  .slice(0, 3)
+  .map((row) => ({ pageNumber: row._id.pageNumber, count: row.count }));
+
+const readingProofFor = async (vendorId) => {
+  const books = await Book.find({ vendor: vendorId }).select('title totalPages').lean();
+  if (!books.length) return [];
+  const bookIds = books.map((book) => book._id);
+  const [orders, progress, doubts, bookmarks] = await Promise.all([
+    Order.find({ book: { $in: bookIds }, status: 'paid' }).select('book user').lean(),
+    ReadingProgress.find({ book: { $in: bookIds } }).select('book user pagesVisited lastPageRead').lean(),
+    Doubt.aggregate([
+      { $match: { book: { $in: bookIds } } },
+      { $group: { _id: { book: '$book', pageNumber: '$pageNumber' }, count: { $sum: 1 } } },
+    ]),
+    Bookmark.aggregate([
+      { $match: { book: { $in: bookIds } } },
+      { $group: { _id: { book: '$book', pageNumber: '$pageNumber' }, count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const buyersByBook = new Map();
+  for (const order of orders) {
+    const key = String(order.book);
+    if (!buyersByBook.has(key)) buyersByBook.set(key, new Set());
+    buyersByBook.get(key).add(String(order.user));
+  }
+
+  return books.map((book) => {
+    const buyers = buyersByBook.get(String(book._id)) || new Set();
+    let reached25 = 0;
+    let reached50 = 0;
+    let reached100 = 0;
+    for (const row of progress) {
+      if (String(row.book) !== String(book._id) || !buyers.has(String(row.user))) continue;
+      const fraction = readFraction(row, book.totalPages);
+      if (fraction >= 0.25) reached25 += 1;
+      if (fraction >= 0.5) reached50 += 1;
+      if (fraction >= 1) reached100 += 1;
+    }
+    return {
+      bookId: book._id,
+      title: book.title,
+      bought: buyers.size,
+      reached25,
+      reached50,
+      reached100,
+      topDoubtPages: topPages(doubts, book._id),
+      topBookmarkPages: topPages(bookmarks, book._id),
+    };
+  });
+};
+
 // @desc    Vendor dashboard stats
 // @route   GET /api/vendor/dashboard
 const getDashboard = asyncHandler(async (req, res) => {
   const vendorId = req.user.id;
 
-  const [vendor, recentOrders, bookCount] = await Promise.all([
+  const [vendor, recentOrders, bookCount, readingProof] = await Promise.all([
     Vendor.findById(vendorId).select('totalSales totalEarnings totalPaidOut totalBooks commissionRate'),
     Order.find({ vendor: vendorId, status: 'paid' })
       .populate('book', 'title')
@@ -282,6 +386,7 @@ const getDashboard = asyncHandler(async (req, res) => {
       .sort({ paidAt: -1 })
       .limit(10),
     Book.countDocuments({ vendor: vendorId }),
+    readingProofFor(vendorId),
   ]);
 
   const pendingPayout = vendor.totalEarnings - vendor.totalPaidOut;
@@ -296,6 +401,7 @@ const getDashboard = asyncHandler(async (req, res) => {
       commissionRate: vendor.commissionRate,
     },
     recentOrders,
+    readingProof,
   }));
 });
 

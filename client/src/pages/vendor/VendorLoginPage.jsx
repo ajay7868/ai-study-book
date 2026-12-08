@@ -70,7 +70,7 @@ const VendorLoginPage = () => {
     <div className="min-h-[calc(100vh-64px)] flex items-center justify-center bg-gray-50 px-4">
       <SEO
         title="Vendor Login"
-        description="Login to the StudyWithPathShala vendor portal to manage ebooks, textbooks, university books, sales, and earnings."
+        description="Login to the StudyPathShala vendor portal to manage ebooks, textbooks, university books, sales, and earnings."
         url="/vendor/login"
         robots="noindex, follow"
       />

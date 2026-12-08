@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { comparePasswordWithLegacy } = require('../utils/passwordCompare');
 
 const vendorSchema = new mongoose.Schema(
   {
@@ -141,7 +142,7 @@ vendorSchema.methods.getDecryptedBankDetails = function () {
 };
 
 vendorSchema.methods.comparePassword = async function (candidate) {
-  return bcrypt.compare(candidate, this.password);
+  return comparePasswordWithLegacy(candidate, this.password);
 };
 
 vendorSchema.index({ status: 1 });

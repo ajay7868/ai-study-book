@@ -1,16 +1,19 @@
 /**
- * StudyWithPathShala Service Worker
+ * StudyPathShala Service Worker
  *
  * Strategy:
  *  - App shell (JS/CSS/fonts): cache-first (content-hashed, safe to cache forever)
  *  - HTML navigation: network-first, fall back to cached index.html for SPA routing
- *  - PDF page images (/api/reader/*/page/*): cache-first (populated by OfflineDownloadButton)
- *  - Other API GETs (/api/reader/*/info, /api/books/*): network-first, cache as fallback
+ *  - PDF page images (/api/reader/{bookId}/page/{n}): cache-first (OfflineDownloadButton)
+ *  - Other API GETs (reader info, /api/books/...): network-first, cache as fallback
  *  - API writes (POST/PATCH/DELETE): pass through — axiosInstance handles offline queuing
+ *
+ * Note: never put the two-character sequence star-slash inside this block comment;
+ * it terminates the comment and breaks Service Worker evaluation.
  */
 
-const SHELL_CACHE = 'swps-shell-v2';
-const API_CACHE = 'swps-api-v2';
+const SHELL_CACHE = 'swps-shell-v3';
+const API_CACHE = 'swps-api-v3';
 
 // ─── Install: skip waiting so new SW activates immediately ──────────────────
 self.addEventListener('install', () => {

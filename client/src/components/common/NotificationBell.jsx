@@ -84,10 +84,10 @@ const NotificationBell = () => {
 
   return (
     <div ref={ref} className="relative">
-      <button onClick={handleOpen} className="relative p-2 text-gray-600 hover:text-indigo-600 rounded-md hover:bg-gray-50 min-w-[44px] min-h-[44px] flex items-center justify-center" aria-label="Notifications" aria-expanded={open}>
-        <FiBell className="text-lg" />
+      <button onClick={handleOpen} className="relative p-2 text-gray-600 hover:text-indigo-600 rounded-md hover:bg-gray-50 min-w-[44px] min-h-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2" aria-label="Notifications" aria-expanded={open}>
+        <FiBell className="text-lg" aria-hidden="true" />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-red-500 text-white text-xs font-bold rounded-full flex items-center justify-center">
+          <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-[#b91c1c] text-white text-xs font-bold rounded-full flex items-center justify-center">
             {unread > 9 ? '9+' : unread}
           </span>
         )}

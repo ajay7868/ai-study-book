@@ -23,6 +23,7 @@ let GetObjectCommand;
 let HeadObjectCommand;
 let ListObjectsV2Command;
 let DeleteObjectsCommand;
+let DeleteObjectCommand;
 let getSignedUrl;
 
 let s3Enabled = STORAGE_PROVIDER === 's3'
@@ -37,6 +38,7 @@ if (s3Enabled) {
       HeadObjectCommand,
       ListObjectsV2Command,
       DeleteObjectsCommand,
+      DeleteObjectCommand,
     } = require('@aws-sdk/client-s3'));
     ({ getSignedUrl } = require('@aws-sdk/s3-request-presigner'));
   } catch (error) {
@@ -145,6 +147,15 @@ async function deletePrefix(prefix) {
   if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
 }
 
+async function deleteKey(key) {
+  if (s3Enabled) {
+    await s3Client.send(new DeleteObjectCommand({ Bucket: STORAGE_BUCKET, Key: key }));
+    return;
+  }
+  const p = toLocalPath(key);
+  if (fs.existsSync(p)) fs.rmSync(p, { force: true });
+}
+
 async function getSignedReadUrl(key, ttlSec = STORAGE_SIGNED_URL_TTL_SEC) {
   if (s3Enabled) {
     const cmd = new GetObjectCommand({ Bucket: STORAGE_BUCKET, Key: key });
@@ -161,6 +172,7 @@ module.exports = {
   exists,
   getBuffer,
   putBuffer,
+  deleteKey,
   deletePrefix,
   getSignedReadUrl,
 };

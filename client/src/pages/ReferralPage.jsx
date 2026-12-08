@@ -37,7 +37,7 @@ const ReferralPage = () => {
 
   if (loading) return <Loader />;
 
-  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`Join StudyWithPathShala and start reading! Use my referral link: ${link}`)}`;
+  const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`Join StudyPathShala and start reading! Use my referral link: ${link}`)}`;
 
   return (
     <div className="max-w-lg mx-auto px-4 py-8">
@@ -46,7 +46,7 @@ const ReferralPage = () => {
       <div className="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-6 text-white mb-6">
         <FiShare2 className="text-3xl mb-3 opacity-80" />
         <h2 className="text-xl font-bold mb-2">Share with friends</h2>
-        <p className="text-white/80 text-sm mb-4">Invite your friends to StudyWithPathShala and both of you get rewarded!</p>
+        <p className="text-white/80 text-sm mb-4">Invite your friends to StudyPathShala and both of you get rewarded!</p>
 
         <div className="bg-white/20 backdrop-blur rounded-lg p-3 flex items-center justify-between mb-3">
           <code className="text-sm font-mono">{code}</code>

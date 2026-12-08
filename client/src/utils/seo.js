@@ -31,7 +31,7 @@ export const DEFAULT_SEO_KEYWORDS = [
   'free ebooks',
   'online textbooks',
   'study materials',
-  'StudyWithPathShala',
+  'StudyPathShala',
 ].join(', ');
 
 export const buildAbsoluteUrl = (path = '/') => {

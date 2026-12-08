@@ -46,10 +46,13 @@ const canAccessBookPage = async ({ book, user, pageNumber }) => {
   if (user.role === 'admin' || user.role === 'superadmin') return true;
   if (user.role !== 'user') return false;
 
-  const u = await User.findById(user.id).select('purchasedBooks isActive');
+  const u = await User.findById(user.id).select('purchasedBooks revokedBooks isActive');
   if (!u || !u.isActive) return false;
 
   const bookIdStr = book._id.toString();
+  const revoked = (u.revokedBooks || []).some((pid) => pid.toString() === bookIdStr);
+  if (revoked) return false;
+
   const hasPurchased = (u.purchasedBooks || []).some((pid) => pid.toString() === bookIdStr);
   if (hasPurchased) return true;
 

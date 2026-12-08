@@ -44,7 +44,7 @@ const createReview = asyncHandler(async (req, res) => {
   });
 
   await recalculateBookRating(book._id);
-  await review.populate('user', 'name phone');
+  await review.populate('user', 'name');
 
   res.status(201).json(new ApiResponse(201, { review }, 'Review submitted'));
 });
@@ -61,7 +61,7 @@ const getReviews = asyncHandler(async (req, res) => {
 
   const [reviews, total] = await Promise.all([
     Review.find(filter)
-      .populate('user', 'name phone')
+      .populate('user', 'name')
       .sort({ createdAt: -1 })
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum),
@@ -91,7 +91,7 @@ const updateReview = asyncHandler(async (req, res) => {
   await review.save();
 
   await recalculateBookRating(review.book);
-  await review.populate('user', 'name phone');
+  await review.populate('user', 'name');
 
   res.status(200).json(new ApiResponse(200, { review }, 'Review updated'));
 });

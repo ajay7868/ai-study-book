@@ -2,6 +2,8 @@ const ApiError = require('../utils/ApiError');
 const logger = require('../config/logger');
 
 const isTransientAiProviderError = (err) => {
+  if (err?.isNotConfigured) return false;
+  if (err instanceof ApiError && !err.isAiTransient) return false;
   if (err?.isAiTransient) return true;
   const message = String(err?.message || '').toLowerCase();
   if (message.includes('daily ai limit reached')) return false;

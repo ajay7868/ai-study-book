@@ -26,8 +26,11 @@ const ReaderControls = ({
   bookTitle,
   bookAuthor,
   readerTheme = 'light',
+  chapters = [],
+  onChapterJump,
 }) => {
   const [pageInput, setPageInput] = useState('');
+  const [pageError, setPageError] = useState('');
   const [showTools, setShowTools] = useState(false);
   const navigate = useNavigate();
 
@@ -148,11 +151,14 @@ const ReaderControls = ({
 
   const handlePageSubmit = (e) => {
     e.preventDefault();
-    const num = parseInt(pageInput);
-    if (num >= 1 && num <= totalPages) {
-      onPageChange(num);
-      setPageInput('');
+    const num = parseInt(pageInput, 10);
+    if (!Number.isFinite(num) || num < 1 || num > totalPages) {
+      setPageError(`Enter a page from 1 to ${totalPages}`);
+      return;
     }
+    setPageError('');
+    onPageChange(num);
+    setPageInput('');
   };
 
   const renderActionButton = (action, { showLabel = true, compact = false } = {}) => {
@@ -209,6 +215,25 @@ const ReaderControls = ({
 
           {/* Center: Page Navigation */}
           <div className={`flex items-center gap-0.5 ${isRtl ? 'flex-row-reverse' : ''}`}>
+            {chapters.length > 0 && (
+              <select
+                aria-label="Chapters"
+                defaultValue=""
+                onChange={(e) => {
+                  const page = parseInt(e.target.value, 10);
+                  e.target.value = '';
+                  if (page >= 1) onChapterJump?.(page);
+                }}
+                className={`max-w-[5.5rem] sm:max-w-[7.5rem] lg:max-w-[12rem] h-8 text-xs rounded-lg border ${ui.controlBorder} ${ui.controlBg} ${ui.primaryText} px-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600`}
+              >
+                <option value="">Chapters</option>
+                {chapters.map((chapter) => (
+                  <option key={`${chapter.startPage}-${chapter.title}`} value={chapter.startPage}>
+                    {chapter.title}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               onClick={() => onPageChange(currentPage - 1)}
@@ -220,7 +245,7 @@ const ReaderControls = ({
               {isRtl ? <FiChevronRight className="text-lg" /> : <FiChevronLeft className="text-lg" />}
             </button>
 
-            <form onSubmit={handlePageSubmit} className="flex items-center">
+            <form noValidate onSubmit={handlePageSubmit} className="flex flex-col items-center">
               <div className={`flex items-center ${ui.controlBg} border ${ui.controlBorder} rounded-lg px-1.5 gap-0.5`}>
                 <input
                   type="number"
@@ -235,6 +260,11 @@ const ReaderControls = ({
                 <span className={`${ui.mutedText} text-xs`}>/</span>
                 <span className={`${ui.secondaryText} text-xs sm:text-sm w-9 sm:w-11 text-center py-1.5 tabular-nums`}>{totalPages}</span>
               </div>
+              {pageError && (
+                <p role="alert" className="mt-0.5 max-w-[9rem] text-center text-[11px] leading-tight font-medium text-red-800 bg-white/95 px-1 rounded">
+                  {pageError}
+                </p>
+              )}
             </form>
 
             <button
@@ -269,10 +299,18 @@ const ReaderControls = ({
               <button
                 type="button"
                 onClick={() => onZoomChange(Math.min(2, zoom + 0.25))}
-                className={`p-1.5 ${ui.iconText} ${ui.iconHoverText} transition-colors`}
+                className={`p-1.5 ${ui.iconText} ${ui.iconHoverText} transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600`}
                 aria-label="Zoom in"
               >
                 <FiZoomIn className="text-sm" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onZoomChange(1)}
+                className={`px-1.5 text-[10px] font-semibold ${ui.iconText} ${ui.iconHoverText} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600`}
+                aria-label="Fit width"
+              >
+                Fit
               </button>
             </div>
 
@@ -377,6 +415,14 @@ const ReaderControls = ({
                 aria-label="Zoom in"
               >
                 <FiZoomIn className="text-sm" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onZoomChange(1)}
+                className={`px-1.5 text-[10px] font-semibold ${ui.iconText}`}
+                aria-label="Fit width"
+              >
+                Fit
               </button>
               <button
                 type="button"

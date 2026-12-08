@@ -12,6 +12,7 @@ const https = require('https');
 const http = require('http');
 const Category = require('../models/Category');
 const Book = require('../models/Book');
+const { convertBookFile } = require('../services/bookConversion');
 
 const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
 const BOOKS_DIR = path.join(UPLOAD_DIR, 'books');
@@ -157,70 +158,22 @@ function downloadFile(url, destPath) {
   });
 }
 
-// ====== HELPER: Create simple PDF from text ======
+// ====== HELPER: Create PDF from text (shared upload converter: full book, outline chapters) ======
 async function createPdfFromText(text, outputPath, title, author) {
-  // Use a simple approach: write text content that the reader can display
-  // We'll create a minimal valid PDF
-  const PDFDocument = require('pdfkit');
-
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({
-      size: 'A4',
-      margins: { top: 60, bottom: 60, left: 50, right: 50 },
-      info: { Title: title, Author: author },
-    });
-
-    const stream = fs.createWriteStream(outputPath);
-    doc.pipe(stream);
-
-    // Title page
-    doc.fontSize(28).font('Helvetica-Bold').text(title, { align: 'center' });
-    doc.moveDown(1);
-    doc.fontSize(16).font('Helvetica').fillColor('#666').text(`by ${author}`, { align: 'center' });
-    doc.moveDown(2);
-    doc.fontSize(10).fillColor('#999').text('Available free on StudyWithPathShala', { align: 'center' });
-    doc.addPage();
-
-    // Content pages
-    const lines = text.split('\n').filter((l) => l.trim());
-    doc.fontSize(11).font('Helvetica').fillColor('#333');
-
-    let lineCount = 0;
-    for (const line of lines) {
-      if (lineCount > 5000) break; // Cap at ~100 pages
-
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-
-      // Check if it's a heading (ALL CAPS or short)
-      if (trimmed === trimmed.toUpperCase() && trimmed.length < 60 && trimmed.length > 3) {
-        doc.moveDown(0.5);
-        doc.fontSize(14).font('Helvetica-Bold').text(trimmed);
-        doc.fontSize(11).font('Helvetica');
-        doc.moveDown(0.3);
-      } else {
-        doc.text(trimmed, { lineGap: 3 });
-      }
-
-      lineCount++;
-
-      // Add page break if near bottom
-      if (doc.y > 700) {
-        doc.addPage();
-      }
-    }
-
-    doc.end();
-    stream.on('finish', resolve);
-    stream.on('error', reject);
-  });
+  const txtPath = `${outputPath}.src.txt`;
+  fs.writeFileSync(txtPath, text);
+  try {
+    await convertBookFile({ format: 'txt', inputPath: txtPath, outputPath, title, author });
+  } finally {
+    fs.rmSync(txtPath, { force: true });
+  }
 }
 
 // ====== HELPER: Get page count ======
 async function getPageCount(pdfPath) {
   const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
   const data = new Uint8Array(fs.readFileSync(pdfPath));
-  const doc = await pdfjsLib.getDocument({ data }).promise;
+  const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   const count = doc.numPages;
   doc.destroy();
   return count;

@@ -1,75 +1,77 @@
 import { createBrowserRouter } from 'react-router-dom';
+import lazyWithRetry from './utils/lazyWithRetry';
 import App from './App';
 import HomePage from './pages/HomePage';
-import LoginPage from './pages/LoginPage';
-import BookBrowsePage from './pages/BookBrowsePage';
-import BookDetailPage from './pages/BookDetailPage';
-import ReaderPage from './pages/ReaderPage';
-import ProfilePage from './pages/ProfilePage';
-import FavoritesPage from './pages/FavoritesPage';
-import PurchaseHistoryPage from './pages/PurchaseHistoryPage';
-import PricingPage from './pages/PricingPage';
-import SubscriptionManagePage from './pages/SubscriptionManagePage';
-import WishlistPage from './pages/WishlistPage';
-import ReferralPage from './pages/ReferralPage';
-import ChallengesPage from './pages/ChallengesPage';
-import FeedPage from './pages/FeedPage';
-import PublicProfilePage from './pages/PublicProfilePage';
-import NotFoundPage from './pages/NotFoundPage';
-import StudentDashboardPage from './pages/StudentDashboardPage';
-
-// Admin
-import AdminLoginPage from './pages/admin/AdminLoginPage';
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
-import AdminBooksPage from './pages/admin/AdminBooksPage';
-import AdminBookCreatePage from './pages/admin/AdminBookCreatePage';
-import AdminBookEditPage from './pages/admin/AdminBookEditPage';
-import AdminCategoriesPage from './pages/admin/AdminCategoriesPage';
-import AdminUsersPage from './pages/admin/AdminUsersPage';
-import AdminOrdersPage from './pages/admin/AdminOrdersPage';
-import AdminReviewsPage from './pages/admin/AdminReviewsPage';
-import AdminSubscriptionPlansPage from './pages/admin/AdminSubscriptionPlansPage';
-import AdminCouponsPage from './pages/admin/AdminCouponsPage';
-import AdminVendorsPage from './pages/admin/AdminVendorsPage';
-import AdminQAPage from './pages/admin/AdminQAPage';
-
-// Vendor
-import VendorLoginPage from './pages/vendor/VendorLoginPage';
-import VendorRegisterPage from './pages/vendor/VendorRegisterPage';
-import VendorDashboardPage from './pages/vendor/VendorDashboardPage';
-import VendorBooksPage from './pages/vendor/VendorBooksPage';
-import VendorUploadPage from './pages/vendor/VendorUploadPage';
-import VendorAnalyticsPage from './pages/vendor/VendorAnalyticsPage';
-import VendorPromotionsPage from './pages/vendor/VendorPromotionsPage';
-import VendorProfilePage from './pages/vendor/VendorProfilePage';
-import VendorQAPage from './pages/vendor/VendorQAPage';
-import VendorLayout from './layouts/VendorLayout';
-
-// University (under vendor)
-import UniversityCurriculumPage from './pages/vendor/UniversityCurriculumPage';
-import UniversityTeachersPage from './pages/vendor/UniversityTeachersPage';
-import UniversityInviteCodesPage from './pages/vendor/UniversityInviteCodesPage';
-
-// Teacher
-import TeacherLoginPage from './pages/teacher/TeacherLoginPage';
-import TeacherSetPasswordPage from './pages/teacher/TeacherSetPasswordPage';
-import TeacherDashboardPage from './pages/teacher/TeacherDashboardPage';
-import TeacherBooksPage from './pages/teacher/TeacherBooksPage';
-import TeacherUploadPage from './pages/teacher/TeacherUploadPage';
-import TeacherAnalyticsPage from './pages/teacher/TeacherAnalyticsPage';
-import TeacherProfilePage from './pages/teacher/TeacherProfilePage';
-import TeacherQAPage from './pages/teacher/TeacherQAPage';
-import TeacherLayout from './layouts/TeacherLayout';
-import TeacherRoute from './components/common/TeacherRoute';
-
-// Student University
-import UniversityJoinPage from './pages/UniversityJoinPage';
-import MyUniversitiesPage from './pages/MyUniversitiesPage';
-
 import ProtectedRoute from './components/common/ProtectedRoute';
 import AdminRoute from './components/common/AdminRoute';
 import VendorRoute from './components/common/VendorRoute';
-import AdminLayout from './layouts/AdminLayout';
+import TeacherRoute from './components/common/TeacherRoute';
+
+const LoginPage = lazyWithRetry(() => import('./pages/LoginPage'));
+const BookBrowsePage = lazyWithRetry(() => import('./pages/BookBrowsePage'));
+const BookDetailPage = lazyWithRetry(() => import('./pages/BookDetailPage'));
+const ReaderPage = lazyWithRetry(() => import('./pages/ReaderPage'));
+const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage'));
+const FavoritesPage = lazyWithRetry(() => import('./pages/FavoritesPage'));
+const PurchaseHistoryPage = lazyWithRetry(() => import('./pages/PurchaseHistoryPage'));
+const OrderStatusPage = lazyWithRetry(() => import('./pages/OrderStatusPage'));
+const PricingPage = lazyWithRetry(() => import('./pages/PricingPage'));
+const SubscriptionManagePage = lazyWithRetry(() => import('./pages/SubscriptionManagePage'));
+const WishlistPage = lazyWithRetry(() => import('./pages/WishlistPage'));
+const ReferralPage = lazyWithRetry(() => import('./pages/ReferralPage'));
+const ChallengesPage = lazyWithRetry(() => import('./pages/ChallengesPage'));
+const FeedPage = lazyWithRetry(() => import('./pages/FeedPage'));
+const PublicProfilePage = lazyWithRetry(() => import('./pages/PublicProfilePage'));
+const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage'));
+const StudentDashboardPage = lazyWithRetry(() => import('./pages/StudentDashboardPage'));
+
+// Admin
+const AdminLoginPage = lazyWithRetry(() => import('./pages/admin/AdminLoginPage'));
+const AdminDashboardPage = lazyWithRetry(() => import('./pages/admin/AdminDashboardPage'));
+const AdminBooksPage = lazyWithRetry(() => import('./pages/admin/AdminBooksPage'));
+const AdminBookCreatePage = lazyWithRetry(() => import('./pages/admin/AdminBookCreatePage'));
+const AdminBookEditPage = lazyWithRetry(() => import('./pages/admin/AdminBookEditPage'));
+const AdminCategoriesPage = lazyWithRetry(() => import('./pages/admin/AdminCategoriesPage'));
+const AdminUsersPage = lazyWithRetry(() => import('./pages/admin/AdminUsersPage'));
+const AdminOrdersPage = lazyWithRetry(() => import('./pages/admin/AdminOrdersPage'));
+const AdminReviewsPage = lazyWithRetry(() => import('./pages/admin/AdminReviewsPage'));
+const AdminSubscriptionPlansPage = lazyWithRetry(() => import('./pages/admin/AdminSubscriptionPlansPage'));
+const AdminCouponsPage = lazyWithRetry(() => import('./pages/admin/AdminCouponsPage'));
+const AdminVendorsPage = lazyWithRetry(() => import('./pages/admin/AdminVendorsPage'));
+const AdminQAPage = lazyWithRetry(() => import('./pages/admin/AdminQAPage'));
+const AdminLayout = lazyWithRetry(() => import('./layouts/AdminLayout'));
+
+// Vendor
+const VendorLoginPage = lazyWithRetry(() => import('./pages/vendor/VendorLoginPage'));
+const VendorRegisterPage = lazyWithRetry(() => import('./pages/vendor/VendorRegisterPage'));
+const VendorDashboardPage = lazyWithRetry(() => import('./pages/vendor/VendorDashboardPage'));
+const VendorBooksPage = lazyWithRetry(() => import('./pages/vendor/VendorBooksPage'));
+const VendorUploadPage = lazyWithRetry(() => import('./pages/vendor/VendorUploadPage'));
+const VendorAnalyticsPage = lazyWithRetry(() => import('./pages/vendor/VendorAnalyticsPage'));
+const VendorPromotionsPage = lazyWithRetry(() => import('./pages/vendor/VendorPromotionsPage'));
+const VendorProfilePage = lazyWithRetry(() => import('./pages/vendor/VendorProfilePage'));
+const VendorQAPage = lazyWithRetry(() => import('./pages/vendor/VendorQAPage'));
+const VendorLayout = lazyWithRetry(() => import('./layouts/VendorLayout'));
+
+// University (under vendor)
+const UniversityCurriculumPage = lazyWithRetry(() => import('./pages/vendor/UniversityCurriculumPage'));
+const UniversityTeachersPage = lazyWithRetry(() => import('./pages/vendor/UniversityTeachersPage'));
+const UniversityInviteCodesPage = lazyWithRetry(() => import('./pages/vendor/UniversityInviteCodesPage'));
+
+// Teacher
+const TeacherLoginPage = lazyWithRetry(() => import('./pages/teacher/TeacherLoginPage'));
+const TeacherSetPasswordPage = lazyWithRetry(() => import('./pages/teacher/TeacherSetPasswordPage'));
+const TeacherDashboardPage = lazyWithRetry(() => import('./pages/teacher/TeacherDashboardPage'));
+const TeacherBooksPage = lazyWithRetry(() => import('./pages/teacher/TeacherBooksPage'));
+const TeacherUploadPage = lazyWithRetry(() => import('./pages/teacher/TeacherUploadPage'));
+const TeacherAnalyticsPage = lazyWithRetry(() => import('./pages/teacher/TeacherAnalyticsPage'));
+const TeacherProfilePage = lazyWithRetry(() => import('./pages/teacher/TeacherProfilePage'));
+const TeacherQAPage = lazyWithRetry(() => import('./pages/teacher/TeacherQAPage'));
+const TeacherLayout = lazyWithRetry(() => import('./layouts/TeacherLayout'));
+
+// Student University
+const UniversityJoinPage = lazyWithRetry(() => import('./pages/UniversityJoinPage'));
+const MyUniversitiesPage = lazyWithRetry(() => import('./pages/MyUniversitiesPage'));
 
 const router = createBrowserRouter([
   {
@@ -96,6 +98,10 @@ const router = createBrowserRouter([
       {
         path: 'purchases',
         element: <ProtectedRoute><PurchaseHistoryPage /></ProtectedRoute>,
+      },
+      {
+        path: 'purchases/:orderId',
+        element: <ProtectedRoute><OrderStatusPage /></ProtectedRoute>,
       },
       { path: 'pricing', element: <PricingPage /> },
       { path: 'sell-books', element: <VendorRegisterPage /> },

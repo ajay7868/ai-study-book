@@ -32,6 +32,12 @@ const userSchema = new mongoose.Schema(
         ref: 'Book',
       },
     ],
+    revokedBooks: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Book',
+      },
+    ],
     referralCode: {
       type: String,
       unique: true,

@@ -38,12 +38,12 @@ function escHtml(s) {
 }
 
 function fullTitleFromMeta(meta) {
-  if (!meta) return 'StudyWithPathShala';
+  if (!meta) return 'StudyPathShala';
   const t = meta.title.trim();
-  // Home uses a single branded title; other entries often already end with "| StudyWithPathShala".
+  // Home uses a single branded title; other entries often already end with "| StudyPathShala".
   if (meta.path === '/') return t;
-  if (t.endsWith('StudyWithPathShala')) return t;
-  return `${t} | StudyWithPathShala`;
+  if (t.endsWith('StudyPathShala')) return t;
+  return `${t} | StudyPathShala`;
 }
 
 function transformHtml(html, routePath) {

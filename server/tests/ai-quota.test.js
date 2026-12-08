@@ -2,6 +2,9 @@ const request = require('supertest');
 const app = require('../src/app');
 const { connectDB, disconnectDB, seedUser, seedCategory } = require('./setup');
 const AIUsage = require('../src/models/AIUsage');
+const BookPageText = require('../src/models/BookPageText');
+const { consumeAiQuota } = require('../src/middleware/aiQuota');
+const { getPageText } = require('../src/services/bookTextIndexService');
 const Book = require('../src/models/Book');
 const UserSubscription = require('../src/models/UserSubscription');
 const SubscriptionPlan = require('../src/models/SubscriptionPlan');
@@ -100,17 +103,15 @@ describe('AI Quota Enforcement', () => {
     await AIUsage.deleteMany({ user: userId });
   });
 
-  it('should track usage count after AI request', async () => {
-    // Make an explain request (allowed for free)
-    await request(app)
+  it('does not burn quota when the model is not called', async () => {
+    const res = await request(app)
       .post('/api/ai/explain')
       .set('Authorization', `Bearer ${userToken}`)
       .send({ bookId: book._id.toString(), pageNumber: 1, text: 'test passage' });
 
+    expect(res.statusCode).not.toBe(200);
     const usage = await AIUsage.findOne({ user: userId });
-    expect(usage).toBeTruthy();
-    expect(usage.requestCount).toBe(1);
-    expect(usage.breakdown.explain).toBe(1);
+    expect(usage?.requestCount || 0).toBe(0);
   });
 
   it('should block when daily quota is exhausted', async () => {
@@ -128,6 +129,30 @@ describe('AI Quota Enforcement', () => {
       .send({ bookId: book._id.toString(), pageNumber: 1, text: 'blocked' });
     expect(res.statusCode).toBe(429);
     expect(res.body.message).toContain('Daily AI limit reached');
+  });
+
+  it('counts a successful call once via a single upsert', async () => {
+    await consumeAiQuota(userId, 'explain');
+    await consumeAiQuota(userId, 'explain');
+    const rows = await AIUsage.find({ user: userId });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].requestCount).toBe(2);
+    expect(rows[0].breakdown.explain).toBe(2);
+  });
+
+  it('reads stored page text instead of the PDF', async () => {
+    const fs = require('fs');
+    await BookPageText.create({
+      book: book._id,
+      bookVersion: book.pdfVersion || 1,
+      pageNumber: 1,
+      text: 'Ohm law for the exam',
+    });
+    const spy = jest.spyOn(fs, 'readFileSync');
+    const text = await getPageText(book, 1);
+    expect(text).toBe('Ohm law for the exam');
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('should include quota info in usage endpoint after requests', async () => {

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { comparePasswordWithLegacy } = require('../utils/passwordCompare');
 
 const teacherSchema = new mongoose.Schema(
   {
@@ -79,7 +80,7 @@ teacherSchema.pre('save', async function () {
 });
 
 teacherSchema.methods.comparePassword = async function (candidate) {
-  return bcrypt.compare(candidate, this.password);
+  return comparePasswordWithLegacy(candidate, this.password);
 };
 
 teacherSchema.index({ university: 1, status: 1 });

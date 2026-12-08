@@ -6,58 +6,55 @@ const BASE_URL = API_URL.replace('/api', '');
 
 const FALLBACK_BOOKS = [
   {
-    cover: 'from-violet-600 via-indigo-600 to-blue-700',
-    spine: 'from-violet-900 to-indigo-900',
+    cover: 'from-blue-700 via-blue-600 to-blue-900',
+    spine: 'from-blue-950 to-blue-800',
     title: 'Physics',
     subtitle: 'Vol. II',
+    page: 'Force equals mass times acceleration.',
   },
   {
-    cover: 'from-fuchsia-600 via-purple-600 to-indigo-700',
-    spine: 'from-purple-900 to-fuchsia-900',
+    cover: 'from-amber-500 via-orange-500 to-orange-700',
+    spine: 'from-orange-950 to-amber-800',
     title: 'Maths',
     subtitle: 'Calculus',
+    page: 'A derivative is a rate of change.',
   },
   {
-    cover: 'from-cyan-500 via-blue-600 to-indigo-700',
-    spine: 'from-blue-900 to-cyan-900',
+    cover: 'from-emerald-600 via-teal-600 to-green-800',
+    spine: 'from-emerald-950 to-emerald-800',
     title: 'Chemistry',
     subtitle: 'Organic',
+    page: 'Atoms bond to form molecules.',
   },
 ];
 
 const BOOK_POSES = [
-  { z: 40, x: -20, rotateY: -22 },
-  { z: 10, x: 10, rotateY: -12 },
-  { z: -20, x: 40, rotateY: -4 },
+  { z: 48, x: -96, rotateY: -20 },
+  { z: 0, x: 16, rotateY: -4 },
+  { z: -52, x: 118, rotateY: 8 },
 ];
 
 const COVER_GRADIENTS = [
   {
-    cover: 'from-violet-600 via-indigo-600 to-blue-700',
-    spine: 'from-violet-900 to-indigo-900',
+    cover: 'from-blue-700 via-blue-600 to-blue-900',
+    spine: 'from-blue-950 to-blue-800',
   },
   {
-    cover: 'from-fuchsia-600 via-purple-600 to-indigo-700',
-    spine: 'from-purple-900 to-fuchsia-900',
+    cover: 'from-amber-500 via-orange-500 to-orange-700',
+    spine: 'from-orange-950 to-amber-800',
   },
   {
-    cover: 'from-cyan-500 via-blue-600 to-indigo-700',
-    spine: 'from-blue-900 to-cyan-900',
+    cover: 'from-emerald-600 via-teal-600 to-green-800',
+    spine: 'from-emerald-950 to-emerald-800',
   },
   {
-    cover: 'from-amber-500 via-orange-600 to-rose-700',
-    spine: 'from-orange-900 to-rose-900',
+    cover: 'from-rose-600 via-rose-500 to-red-800',
+    spine: 'from-rose-950 to-rose-800',
   },
   {
-    cover: 'from-emerald-500 via-teal-600 to-cyan-700',
-    spine: 'from-emerald-900 to-teal-900',
+    cover: 'from-violet-600 via-violet-500 to-indigo-800',
+    spine: 'from-violet-950 to-violet-800',
   },
-];
-
-const CHIPS = [
-  { label: 'AI Quiz', className: 'top-2 -left-1 sm:-left-6', delay: '0s', icon: '⚡' },
-  { label: 'Flashcards', className: 'top-[38%] -right-1 sm:-right-8', delay: '1.2s', icon: '🃏' },
-  { label: 'Notes synced', className: 'bottom-10 left-2 sm:-left-4', delay: '2.4s', icon: '📝' },
 ];
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -75,6 +72,7 @@ const normalizeBooks = (books = []) => {
       spine: style.spine,
       title: book.title,
       subtitle: book.author || book.category?.name || 'Study book',
+      page: book.title,
       coverImage: book.coverImage ? `${BASE_URL}/uploads/${book.coverImage}` : null,
     };
   });
@@ -117,7 +115,7 @@ function Book3D({
 
     node.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(6px)`;
     if (cover) {
-      cover.style.transform = `translateZ(12px) scale(1.06) translateX(${x * -8}px) translateY(${y * -6}px)`;
+      cover.style.transform = `translateZ(28px) scale(1.05) translateX(${x * -8}px) translateY(${y * -6}px)`;
     }
   }, []);
 
@@ -126,7 +124,7 @@ function Book3D({
       tiltRef.current.style.transform = 'rotateX(0deg) rotateY(0deg) translateZ(0)';
     }
     if (coverRef.current) {
-      coverRef.current.style.transform = 'translateZ(12px)';
+      coverRef.current.style.transform = 'translateZ(28px)';
     }
     onLeave();
   }, [onLeave]);
@@ -161,12 +159,13 @@ function Book3D({
       <div ref={tiltRef} className="book-3d-tilt preserve-3d">
         <div className="book-3d preserve-3d">
           <div className="book-3d-pages book-3d-face" aria-hidden="true" />
+          <div className="book-3d-pages book-3d-pages-mid book-3d-face" aria-hidden="true" />
+          <div className="book-3d-fore book-3d-face" aria-hidden="true" />
           <div className="book-3d-pages-edge book-3d-face" aria-hidden="true" />
           <div className="book-3d-top book-3d-face" aria-hidden="true" />
-          <div
-            className={`book-3d-spine book-3d-face bg-gradient-to-b ${book.spine}`}
-            aria-hidden="true"
-          />
+          <div className={`book-3d-spine book-3d-face bg-gradient-to-b ${book.spine}`} aria-hidden="true">
+            <span className="book-3d-spine-title">{book.title}</span>
+          </div>
           <div
             ref={coverRef}
             className={`book-3d-cover book-3d-face bg-gradient-to-br ${book.cover}`}
@@ -181,23 +180,18 @@ function Book3D({
               />
             ) : null}
             <div className="book-3d-cover-shade" aria-hidden="true" />
-            <div className="book-3d-cover-shine" aria-hidden="true" />
-            <div className="book-3d-cover-gloss" aria-hidden="true" />
-            <div className="book-3d-cover-content">
-              <div className="w-7 h-0.5 bg-white/35 rounded-full" />
-              <div>
-                <p className="text-white font-extrabold text-base leading-tight line-clamp-3 drop-shadow-lg">
-                  {book.title}
-                </p>
-                <p className="text-white/70 text-[11px] mt-0.5 line-clamp-1">{book.subtitle}</p>
-              </div>
-              <div className="flex gap-1">
-                <div className="w-1.5 h-1.5 rounded-full bg-yellow-300 shadow-[0_0_6px_rgba(253,224,71,0.8)]" />
-                <div className="w-1.5 h-1.5 rounded-full bg-white/35" />
-                <div className="w-1.5 h-1.5 rounded-full bg-white/35" />
+            <div className="book-3d-cover-content book-stack-cover">
+              <div className="book-3d-title-plate">
+                <p className="book-3d-title">{book.title}</p>
+                <p className="book-3d-subtitle">{book.subtitle}</p>
               </div>
             </div>
           </div>
+          {slotIndex === 0 ? (
+            <div className="book-3d-lit-page book-3d-face" aria-hidden="true">
+              <p className="book-3d-page-line">{book.page}</p>
+            </div>
+          ) : null}
           <div className="book-3d-shadow book-3d-face" aria-hidden="true" />
         </div>
       </div>
@@ -212,7 +206,7 @@ export default function BookStack3D({ books = [] }) {
   const [stackIndex, setStackIndex] = useState(0);
   const [hoveredIndex, setHoveredIndex] = useState(null);
   const [focusedIndex, setFocusedIndex] = useState(null);
-  const [stageTilt, setStageTilt] = useState({ rotateX: 8, rotateY: -18 });
+  const [stageTilt, setStageTilt] = useState({ rotateX: 16, rotateY: -30 });
   const stageRef = useRef(null);
   const pauseAutoRef = useRef(false);
   const focusedIndexRef = useRef(null);
@@ -246,13 +240,13 @@ export default function BookStack3D({ books = [] }) {
     const y = (event.clientY - rect.top) / rect.height - 0.5;
 
     setStageTilt({
-      rotateX: clamp(8 + y * 14, -2, 18),
-      rotateY: clamp(-18 + x * 22, -36, 0),
+      rotateX: clamp(16 + y * 12, 6, 26),
+      rotateY: clamp(-30 + x * 20, -48, -10),
     });
   }, []);
 
   const handleStageLeave = useCallback(() => {
-    setStageTilt({ rotateX: 8, rotateY: -18 });
+    setStageTilt({ rotateX: 16, rotateY: -30 });
     pauseAutoRef.current = false;
   }, []);
 
@@ -276,31 +270,17 @@ export default function BookStack3D({ books = [] }) {
     return { ...book, ...pose };
   });
 
-  const activeBook = focusedIndex !== null ? visibleBooks[focusedIndex] : visibleBooks[0];
-
   return (
-    <div className="relative w-full max-w-[420px] mx-auto h-[340px] sm:h-[400px] perspective-scene">
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-64 h-20 bg-indigo-400/35 blur-3xl rounded-full animate-pulse-glow pointer-events-none" />
+    <div className="relative w-full max-w-[440px] lg:max-w-[520px] mx-auto h-[300px] sm:h-[430px] lg:h-[500px] perspective-scene perspective-deep">
+      <div className="book-hero-ground" aria-hidden="true" />
 
-      {CHIPS.map((chip) => (
-        <div
-          key={chip.label}
-          className={`absolute ${chip.className} float-chip glass-panel-dark rounded-xl px-3 py-2 text-xs font-semibold text-white/90 flex items-center gap-2 shadow-2xl z-30 pointer-events-none`}
-          style={{ animationDelay: chip.delay }}
-          aria-hidden="true"
-        >
-          <span>{chip.icon}</span>
-          {chip.label}
-        </div>
-      ))}
-
-      <div className="absolute inset-0 flex items-center justify-center">
+      <div className="absolute inset-0 z-10 flex items-center justify-center">
         <div
           ref={stageRef}
-          className="relative preserve-3d book-stage book-stage-interactive scale-[0.82] sm:scale-100"
+          className="relative preserve-3d book-stage book-stage-interactive scale-[0.78] sm:scale-95 lg:scale-110"
           style={{
-            width: 240,
-            height: 220,
+            width: 280,
+            height: 250,
             '--stage-rotate-x': `${stageTilt.rotateX}deg`,
             '--stage-rotate-y': `${stageTilt.rotateY}deg`,
           }}
@@ -328,25 +308,6 @@ export default function BookStack3D({ books = [] }) {
             ))}
           </div>
         </div>
-      </div>
-
-      <div
-        className="hidden sm:block absolute bottom-4 right-2 w-48 glass-panel-dark rounded-xl p-3 float-chip shadow-2xl z-20 pointer-events-none"
-        style={{ animationDelay: '0.6s' }}
-        aria-hidden="true"
-      >
-        <div className="flex items-center gap-2 mb-2">
-          <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-[10px] text-white/55 font-medium uppercase tracking-wide">Smart Reader</span>
-        </div>
-        <div className="space-y-1.5 mb-2">
-          <div className="h-1.5 bg-white/20 rounded-full w-full" />
-          <div className="h-1.5 bg-white/12 rounded-full w-4/5" />
-          <div className="h-1.5 bg-indigo-400/70 rounded-full w-3/5" />
-        </div>
-        <p className="text-[10px] text-indigo-300 font-semibold">
-          {activeBook?.title ? `${activeBook.title} → AI summary` : 'Ask AI → instant summary'}
-        </p>
       </div>
     </div>
   );

@@ -317,7 +317,7 @@ const AdminVendorsPage = () => {
                     <FiCheck /> LEGALLY AGREED
                   </span>
                 </div>
-                {selectedVendor.vendor.website && (
+                {/^https?:\/\//i.test(selectedVendor.vendor.website || '') && (
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-gray-500 font-medium">Website/Portfolio:</span>
                     <a

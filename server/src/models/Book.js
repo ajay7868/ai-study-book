@@ -42,6 +42,12 @@ const bookSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // Uploaded format. EPUB/TXT are converted to the PDF in pdfFile at upload time.
+    sourceFormat: {
+      type: String,
+      enum: ['pdf', 'epub', 'txt'],
+      default: 'pdf',
+    },
     pdfVersion: {
       type: Number,
       default: 1,
@@ -148,6 +154,17 @@ const bookSchema = new mongoose.Schema(
       ref: 'Course',
       default: null,
     },
+    chapters: {
+      type: [{
+        title: { type: String, trim: true, maxlength: 200 },
+        startPage: { type: Number, min: 1 },
+      }],
+      default: undefined,
+    },
+    chaptersReady: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
@@ -169,8 +186,13 @@ bookSchema.pre('validate', async function () {
   }
 });
 
-// Text index for search
-bookSchema.index({ title: 'text', author: 'text', description: 'text' });
+// Text index for search. `language` holds codes like 'hi' that MongoDB's text index
+// can't stem; without an override, saving such a book fails. The override field never
+// exists, so every book uses the English default (same as before for 'en' books).
+bookSchema.index(
+  { title: 'text', author: 'text', description: 'text' },
+  { language_override: 'textIndexLanguage' }
+);
 bookSchema.index({ category: 1 });
 bookSchema.index({ isFree: 1 });
 bookSchema.index({ isPublished: 1 });

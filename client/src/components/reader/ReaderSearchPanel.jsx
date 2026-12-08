@@ -72,10 +72,12 @@ const ReaderSearchPanel = ({ isOpen, onClose, onSearch, onPageJump }) => {
             className="w-full text-left p-3 rounded-lg bg-gray-800/80 hover:bg-gray-700/70 border border-gray-700"
           >
             <div className="flex items-center justify-between text-xs text-indigo-300">
-              <span>Page {r.pageNumber}</span>
+              <span>{r.locked ? `Page ${r.pageNumber}, locked` : `Page ${r.pageNumber}`}</span>
               <FiArrowRight />
             </div>
-            <p className="text-xs sm:text-sm text-gray-200 mt-1">{r.snippet || 'Match found on this page.'}</p>
+            {!r.locked && (
+              <p className="text-xs sm:text-sm text-gray-200 mt-1">{r.snippet || 'Match found on this page.'}</p>
+            )}
           </button>
         ))}
       </div>

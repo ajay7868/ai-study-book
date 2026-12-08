@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, Suspense } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { FiGrid, FiBook, FiUser, FiBarChart2, FiTag, FiLogOut, FiMenu, FiX, FiLayers, FiUsers, FiKey, FiMessageCircle } from 'react-icons/fi';
 import Logo from '../components/common/Logo';
+import Loader from '../components/common/Loader';
 
 const vendorLinks = [
   { to: '/vendor', icon: FiGrid, label: 'Dashboard', end: true },
@@ -88,7 +89,9 @@ const VendorLayout = () => {
         </aside>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 bg-gray-50 min-h-[calc(100vh-64px)]">
-          <Outlet />
+          <Suspense fallback={<Loader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

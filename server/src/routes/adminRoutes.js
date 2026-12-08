@@ -30,6 +30,7 @@ const {
 const { authMiddleware } = require('../middleware/authMiddleware');
 const { adminMiddleware } = require('../middleware/adminMiddleware');
 const { validateObjectId } = require('../middleware/validate');
+const { revokeOrderAccess, adminUnlockOrder } = require('../controllers/orderController');
 
 router.use(authMiddleware, adminMiddleware);
 
@@ -38,6 +39,8 @@ router.get('/books', getAdminBooks);
 router.get('/users', getUsers);
 router.get('/users/:id', getUserById);
 router.get('/orders', getAdminOrders);
+router.post('/orders/:id/revoke', validateObjectId('id'), revokeOrderAccess);
+router.post('/orders/:id/unlock', validateObjectId('id'), adminUnlockOrder);
 router.get('/qa', getAdminQA);
 router.put('/qa/:qaId/answer', validateObjectId('qaId'), answerQuestion);
 router.post('/qa/:qaId/reply', validateObjectId('qaId'), addReply);

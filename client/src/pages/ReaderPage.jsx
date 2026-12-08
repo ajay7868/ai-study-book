@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { getBookReaderInfo } from '../api/readerApi';
 import { getProgress } from '../api/progressApi';
 import { useAuth } from '../context/AuthContext';
@@ -9,11 +9,15 @@ import Loader from '../components/common/Loader';
 
 const ReaderPage = () => {
   const { bookSlug } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [readerInfo, setReaderInfo] = useState(null);
   const [realBookId, setRealBookId] = useState(null);
-  const [initialPage, setInitialPage] = useState(1);
+  const requestedOnLoad = parseInt(searchParams.get('page'), 10);
+  const [initialPage, setInitialPage] = useState(
+    Number.isInteger(requestedOnLoad) && requestedOnLoad > 0 ? requestedOnLoad : 1
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -24,14 +28,14 @@ const ReaderPage = () => {
         setReaderInfo(data);
         setRealBookId(data.bookId || bookSlug);
 
-        // Load saved progress if authenticated
-        if (isAuthenticated && data.bookId) {
+        const requestedPage = parseInt(searchParams.get('page'), 10);
+        if (Number.isInteger(requestedPage) && requestedPage > 0) {
+          setInitialPage(requestedPage);
+        } else if (isAuthenticated && data.bookId) {
           try {
             const progressRes = await getProgress(data.bookId);
             const { lastPageRead } = progressRes.data.data.progress;
-            if (lastPageRead > 0) {
-              setInitialPage(lastPageRead);
-            }
+            if (lastPageRead > 0) setInitialPage(lastPageRead);
           } catch {
             // No progress saved yet
           }
@@ -43,7 +47,7 @@ const ReaderPage = () => {
       }
     };
     fetchInfo();
-  }, [bookSlug, navigate, isAuthenticated]);
+  }, [bookSlug, navigate, isAuthenticated, searchParams]);
 
   if (loading) {
     return (

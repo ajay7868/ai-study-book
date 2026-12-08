@@ -11,7 +11,7 @@ const {
 } = require('../controllers/bookController');
 const { authMiddleware, optionalAuth } = require('../middleware/authMiddleware');
 const { adminMiddleware } = require('../middleware/adminMiddleware');
-const { bookUpload } = require('../middleware/uploadMiddleware');
+const { bookUpload, validateFileContent } = require('../middleware/uploadMiddleware');
 const rateLimit = require('express-rate-limit');
 const { DISABLE_RATE_LIMITS } = require('../utils/constants');
 
@@ -31,8 +31,8 @@ router.post('/mood-search', authMiddleware, moodSearchLimiter, moodSearch);
 router.get('/:id', optionalAuth, getBookById);
 
 // Admin routes
-router.post('/', authMiddleware, adminMiddleware, bookUpload, createBook);
-router.put('/:id', authMiddleware, adminMiddleware, bookUpload, updateBook);
+router.post('/', authMiddleware, adminMiddleware, bookUpload, validateFileContent, createBook);
+router.put('/:id', authMiddleware, adminMiddleware, bookUpload, validateFileContent, updateBook);
 router.delete('/:id', authMiddleware, adminMiddleware, deleteBook);
 
 module.exports = router;

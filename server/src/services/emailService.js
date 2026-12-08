@@ -1,5 +1,6 @@
 const nodemailer = require('nodemailer');
 const { APP_NAME } = require('../utils/constants');
+const { escapeHtml } = require('../utils/html');
 
 let transporter = null;
 
@@ -49,19 +50,19 @@ const sendPurchaseReceipt = async (order, user, book) => {
         <table style="width: 100%; border-collapse: collapse;">
           <tr>
             <td style="padding: 8px 0; color: #6B7280;">Book</td>
-            <td style="padding: 8px 0; color: #111827; font-weight: 600; text-align: right;">${book.title}</td>
+            <td style="padding: 8px 0; color: #111827; font-weight: 600; text-align: right;">${escapeHtml(book.title)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #6B7280;">Author</td>
-            <td style="padding: 8px 0; color: #111827; text-align: right;">${book.author}</td>
+            <td style="padding: 8px 0; color: #111827; text-align: right;">${escapeHtml(book.author)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #6B7280;">Order ID</td>
-            <td style="padding: 8px 0; color: #111827; text-align: right; font-size: 12px;">${order._id}</td>
+            <td style="padding: 8px 0; color: #111827; text-align: right; font-size: 12px;">${escapeHtml(order._id)}</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; color: #6B7280;">Payment ID</td>
-            <td style="padding: 8px 0; color: #111827; text-align: right; font-size: 12px;">${order.razorpayPaymentId}</td>
+            <td style="padding: 8px 0; color: #111827; text-align: right; font-size: 12px;">${escapeHtml(order.razorpayPaymentId)}</td>
           </tr>
           <tr style="border-top: 2px solid #E5E7EB;">
             <td style="padding: 12px 0; color: #111827; font-weight: 700; font-size: 18px;">Total</td>
@@ -81,7 +82,7 @@ const sendPurchaseReceipt = async (order, user, book) => {
   `;
 
   await mailer.sendMail({
-    from: process.env.SMTP_FROM || '"StudyWithPathShala" <noreply@studypathshala.com>',
+    from: process.env.SMTP_FROM || '"StudyPathShala" <noreply@studypathshala.com>',
     to: user.email,
     subject: `Purchase Receipt - ${book.title}`,
     html,
@@ -104,16 +105,16 @@ const sendTeacherInvite = async (email, universityName, teacherName, inviteToken
       </div>
 
       <div style="background: #F9FAFB; border-radius: 12px; padding: 24px; margin-bottom: 20px;">
-        <h2 style="color: #111827; margin-top: 0;">Welcome, ${teacherName}!</h2>
-        <p style="color: #4B5563;">You have been invited by <strong>${universityName}</strong> to join ${APP_NAME} as a teacher.</p>
+        <h2 style="color: #111827; margin-top: 0;">Welcome, ${escapeHtml(teacherName)}!</h2>
+        <p style="color: #4B5563;">You have been invited by <strong>${escapeHtml(universityName)}</strong> to join ${APP_NAME} as a teacher.</p>
 
         <p style="color: #4B5563;">Click the button below to set up your account and create your password. This link expires in <strong>24 hours</strong>.</p>
 
         <div style="text-align: center; margin-top: 24px;">
-          <a href="${setupUrl}" style="background: #4F46E5; color: #FFF; padding: 14px 32px; border-radius: 8px; text-decoration: none; display: inline-block; font-weight: 600; font-size: 16px;">Set Up Your Account</a>
+          <a href="${escapeHtml(setupUrl)}" style="background: #4F46E5; color: #FFF; padding: 14px 32px; border-radius: 8px; text-decoration: none; display: inline-block; font-weight: 600; font-size: 16px;">Set Up Your Account</a>
         </div>
 
-        <p style="color: #9CA3AF; font-size: 12px; margin-top: 16px; text-align: center;">If the button doesn't work, copy this link:<br/>${setupUrl}</p>
+        <p style="color: #9CA3AF; font-size: 12px; margin-top: 16px; text-align: center;">If the button doesn't work, copy this link:<br/>${escapeHtml(setupUrl)}</p>
       </div>
 
       <div style="text-align: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid #E5E7EB;">
@@ -123,7 +124,7 @@ const sendTeacherInvite = async (email, universityName, teacherName, inviteToken
   `;
 
   await mailer.sendMail({
-    from: process.env.SMTP_FROM || '"StudyWithPathShala" <noreply@studypathshala.com>',
+    from: process.env.SMTP_FROM || '"StudyPathShala" <noreply@studypathshala.com>',
     to: email,
     subject: `You're invited to teach on ${APP_NAME} - ${universityName}`,
     html,

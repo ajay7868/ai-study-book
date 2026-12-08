@@ -48,7 +48,7 @@ const createThread = asyncHandler(async (req, res) => {
   });
 
   const populated = await thread.populate([
-    { path: 'author', select: 'name phone' },
+    { path: 'author', select: 'name' },
     { path: 'book', select: 'title slug' },
   ]);
 
@@ -101,7 +101,7 @@ const replyToThread = asyncHandler(async (req, res) => {
   });
 
   const populated = await reply.populate([
-    { path: 'author', select: 'name phone' },
+    { path: 'author', select: 'name' },
   ]);
 
   res.status(201).json(
@@ -148,7 +148,7 @@ const getChapterThreads = asyncHandler(async (req, res) => {
     .sort(sortObj)
     .skip(skip)
     .limit(parseInt(limit))
-    .populate('author', 'name phone earnedBadges')
+    .populate('author', 'name earnedBadges')
     .populate('acceptedAnswer');
 
   const total = await ChapterForum.countDocuments({
@@ -202,7 +202,7 @@ const getThreadReplies = asyncHandler(async (req, res) => {
     .sort({ isAnswered: -1, 'upvotes.count': -1, createdAt: 1 })
     .skip(skip)
     .limit(parseInt(limit))
-    .populate('author', 'name phone earnedBadges');
+    .populate('author', 'name earnedBadges');
 
   const total = await ChapterForum.countDocuments({
     parentThread: threadId,
@@ -250,7 +250,7 @@ const upvotePost = asyncHandler(async (req, res) => {
         $inc: { 'upvotes.count': -1 },
       },
       { new: true }
-    ).populate('author', 'name phone');
+    ).populate('author', 'name');
   } else {
     // Add upvote
     updated = await ChapterForum.findByIdAndUpdate(
@@ -260,7 +260,7 @@ const upvotePost = asyncHandler(async (req, res) => {
         $inc: { 'upvotes.count': 1 },
       },
       { new: true }
-    ).populate('author', 'name phone');
+    ).populate('author', 'name');
   }
 
   res.status(200).json(

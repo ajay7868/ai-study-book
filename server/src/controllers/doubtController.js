@@ -4,16 +4,19 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { findBookBySlugOrId } = require('../utils/findBook');
+const { assertCanAccessBookPage } = require('../utils/bookAccess');
+const { getPageText: loadStoredPageText } = require('../services/bookTextIndexService');
 const { askAboutBook } = require('../services/aiService');
+const { enqueueRevision } = require('../services/revisionQueue');
+
+const escapeRegex = (str) => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Extract text helper
-const extractPageText = async (pdfPath, pageNumber) => {
-  const fs = require('fs');
-  const path = require('path');
+const extractPageText = async (book, pageNumber) => {
   const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
-  const fullPath = path.resolve(pdfPath);
-  const data = new Uint8Array(fs.readFileSync(fullPath));
-  const doc = await pdfjsLib.getDocument({ data }).promise;
+  const { readPdfBytes } = require('../services/pdfService');
+  const data = new Uint8Array(await readPdfBytes(book));
+  const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   if (pageNumber > doc.numPages) return '';
   const page = await doc.getPage(pageNumber);
   const textContent = await page.getTextContent();
@@ -33,11 +36,22 @@ const askDoubt = asyncHandler(async (req, res) => {
   const book = await findBookBySlugOrId(bookId);
   if (!book) throw new ApiError(404, 'Book not found');
 
+  const parsedPage = parseInt(pageNumber, 10);
+  if (Number.isNaN(parsedPage) || parsedPage < 1 || (book.totalPages && parsedPage > book.totalPages)) {
+    throw new ApiError(400, 'Invalid page number');
+  }
+  await assertCanAccessBookPage({
+    book,
+    user: req.user,
+    pageNumber: parsedPage,
+    errorMessage: 'Purchase or subscription required to ask doubts on this page',
+  });
+
   // Check if same question already exists on this page
   const existing = await Doubt.findOne({
     book: book._id,
-    pageNumber,
-    question: { $regex: new RegExp(question.slice(0, 50), 'i') },
+    pageNumber: parsedPage,
+    question: { $regex: new RegExp(escapeRegex(String(question).slice(0, 50)), 'i') },
   }).populate('user', 'name');
 
   if (existing) {
@@ -50,7 +64,15 @@ const askDoubt = asyncHandler(async (req, res) => {
   // Get AI answer
   let aiAnswer = '';
   try {
-    const pageText = await extractPageText(book.pdfFile, pageNumber);
+    let pageText = '';
+    try {
+      pageText = await loadStoredPageText(book, parsedPage);
+    } catch {
+      pageText = '';
+    }
+    if (!pageText) {
+      pageText = await extractPageText(book, parsedPage);
+    }
     aiAnswer = await askAboutBook(book.title, book.author, pageText, question);
   } catch {
     aiAnswer = 'AI could not generate an answer. The community may help!';
@@ -58,13 +80,21 @@ const askDoubt = asyncHandler(async (req, res) => {
 
   const doubt = await Doubt.create({
     book: book._id,
-    pageNumber,
+    pageNumber: parsedPage,
     user: req.user.id,
     question,
     aiAnswer,
   });
 
-  await doubt.populate('user', 'name phone');
+  await doubt.populate('user', 'name');
+
+  await enqueueRevision({
+    userId: req.user.id,
+    bookId: book._id,
+    pageNumber: parsedPage,
+    reason: 'doubt',
+    text: question,
+  });
 
   res.status(201).json(new ApiResponse(201, { doubt, fromCache: false }, 'Doubt resolved by AI'));
 });

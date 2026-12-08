@@ -123,7 +123,7 @@ function generateCover(title, author, category, outputPath) {
   ctx.fillStyle = palette.accent;
   ctx.font = '10px Helvetica';
   ctx.globalAlpha = 0.7;
-  ctx.fillText('StudyWithPathShala', width / 2, height - 41);
+  ctx.fillText('StudyPathShala', width / 2, height - 41);
   ctx.globalAlpha = 1;
 
   // Save as PNG
@@ -299,7 +299,7 @@ async function createPdfFromText(text, outputPath, title, author) {
     doc.moveDown(1.5);
     doc.fontSize(18).font('Helvetica').fillColor('#475569').text(`by ${author}`, { align: 'center' });
     doc.moveDown(3);
-    doc.fontSize(11).fillColor('#94a3b8').text('Available free on StudyWithPathShala', { align: 'center' });
+    doc.fontSize(11).fillColor('#94a3b8').text('Available free on StudyPathShala', { align: 'center' });
     doc.addPage();
 
     const paragraphs = cleanGutenbergText(text);
@@ -361,7 +361,7 @@ async function createPdfFromText(text, outputPath, title, author) {
 async function getPageCount(pdfPath) {
   const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
   const data = new Uint8Array(fs.readFileSync(pdfPath));
-  const doc = await pdfjsLib.getDocument({ data }).promise;
+  const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   const count = doc.numPages;
   doc.destroy();
   return count;

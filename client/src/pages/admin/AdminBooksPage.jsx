@@ -292,7 +292,7 @@ const AdminBooksPage = () => {
                     <p className="text-gray-500">{selectedBook.vendor.phone}</p>
                   </>
                 ) : (
-                  <p className="font-bold text-gray-700">Platform Sourced (Original StudyWithPathShala Asset)</p>
+                  <p className="font-bold text-gray-700">Platform Sourced (Original StudyPathShala Asset)</p>
                 )}
               </div>
             </div>

@@ -92,6 +92,7 @@ const csrfProtection = (req, res, next) => {
     '/api/vendor/verify-otp',
     '/api/teacher/login',
     '/api/teacher/set-password',
+    '/api/orders/webhook',
   ]);
   if (csrfExemptExactPaths.has(path)) return next();
 

@@ -122,9 +122,9 @@ describe('Student Dashboard API', () => {
       lastPageRead: 25,
       totalPages: 100,
       progress: 25,
-      readHref: `/read/${book.slug}`,
+      readHref: `/read/${book.slug}?page=25`,
     });
     expect(res.body.data.nextAction.type).toBe('continue-reading');
-    expect(res.body.data.nextAction.href).toBe(`/read/${book.slug}`);
+    expect(res.body.data.nextAction.href).toBe(`/read/${book.slug}?page=25`);
   });
 });

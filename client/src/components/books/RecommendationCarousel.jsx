@@ -20,7 +20,7 @@ const RecommendationCarousel = () => {
 
   return (
     <section>
-      <h2 className="text-2xl font-bold text-gray-900 mb-4">Recommended for You</h2>
+      <h2 className="font-book text-2xl font-semibold text-[#f4efe6] mb-4">Recommended for You</h2>
       <div className="relative">
         <div
           className="flex gap-4 overflow-x-auto pb-4 scroll-smooth scrollbar-hide"

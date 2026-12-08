@@ -1,4 +1,5 @@
 const UserPreferences = require('../models/UserPreferences');
+const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 
@@ -26,6 +27,24 @@ const updatePreferences = asyncHandler(async (req, res) => {
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) {
       updates[field] = req.body[field];
+    }
+  }
+
+  if (req.body.dailyPageTarget !== undefined) {
+    const target = Number(req.body.dailyPageTarget);
+    if (!Number.isInteger(target) || target < 1 || target > 100) {
+      throw new ApiError(400, 'Daily page target must be a whole number from 1 to 100');
+    }
+    updates.dailyPageTarget = target;
+  }
+
+  if (req.body.examDate !== undefined) {
+    if (req.body.examDate === null || req.body.examDate === '') {
+      updates.examDate = null;
+    } else {
+      const parsed = new Date(req.body.examDate);
+      if (Number.isNaN(parsed.getTime())) throw new ApiError(400, 'Exam date is invalid');
+      updates.examDate = parsed;
     }
   }
 

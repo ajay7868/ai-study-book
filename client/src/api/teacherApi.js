@@ -15,6 +15,7 @@ export const uploadTeacherBook = (formData) => api.post('/teacher/books', formDa
 export const updateTeacherBook = (id, formData) => api.put(`/teacher/books/${id}`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 export const deleteTeacherBook = (id) => api.delete(`/teacher/books/${id}`);
 export const setTeacherBookVisibility = (id, data) => api.put(`/teacher/books/${id}/visibility`, data);
+export const tagTeacherPyq = (id, data) => api.post(`/teacher/books/${id}/pyq`, data);
 
 // Analytics
 export const getTeacherReadsAnalytics = () => api.get('/teacher/analytics/reads');

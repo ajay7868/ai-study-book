@@ -28,36 +28,6 @@ const stripMongoOperators = (obj) => {
 };
 
 /**
- * XSS sanitizer - escapes HTML entities in strings
- */
-const sanitizeString = (str) => {
-  if (typeof str !== 'string') return str;
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#x27;');
-};
-
-const sanitizeValues = (obj) => {
-  if (!obj || typeof obj !== 'object') return obj;
-  if (Array.isArray(obj)) return obj.map(sanitizeValues);
-
-  const clean = {};
-  for (const key of Object.keys(obj)) {
-    if (typeof obj[key] === 'string') {
-      clean[key] = sanitizeString(obj[key]);
-    } else if (typeof obj[key] === 'object' && obj[key] !== null) {
-      clean[key] = sanitizeValues(obj[key]);
-    } else {
-      clean[key] = obj[key];
-    }
-  }
-  return clean;
-};
-
-/**
  * Sanitize query params by checking for MongoDB operator injection.
  * Express 5 makes req.query read-only, so we validate-and-reject
  * rather than modify.
@@ -73,14 +43,24 @@ const hasDangerousKeys = (obj) => {
 
 /**
  * Combined security middleware for Express 5.
- * - Sanitizes req.body (writable) — strips $ operators and XSS
+ * - Sanitizes req.body (writable) — strips $ operators from keys
  * - Validates req.query (read-only in Express 5) — rejects if suspicious
+ *
+ * Body values are stored as typed. HTML escaping happens on output: React text
+ * nodes on the client, escapeHtml() in emails, escapeXml() in the sitemap.
  */
 const securityMiddleware = (req, res, next) => {
+  // Raw webhook body must stay a Buffer so the signature matches Razorpay's bytes.
+  if (Buffer.isBuffer(req.body)) {
+    if (req.query && hasDangerousKeys(req.query)) {
+      return res.status(400).json({ success: false, message: 'Invalid query parameters' });
+    }
+    return next();
+  }
+
   // Sanitize req.body
   if (req.body && typeof req.body === 'object') {
     req.body = stripMongoOperators(req.body);
-    req.body = sanitizeValues(req.body);
   }
 
   // Reject requests with MongoDB operators in query string

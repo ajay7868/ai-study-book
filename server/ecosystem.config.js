@@ -1,11 +1,21 @@
 const path = require('path');
 
+// PM2 reads this file in its own process, so load server/.env for PM2_INSTANCES.
+require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
+
+// PM2_INSTANCES: number of API processes (default 1, or "max" for one per CPU).
+// More than 1 requires REDIS_URL (shared rate limits) and STORAGE_PROVIDER=s3
+// (books and covers readable from every process); the server warns at startup otherwise.
+const rawInstances = String(process.env.PM2_INSTANCES || '1').trim().toLowerCase();
+const instances = rawInstances === 'max' ? 'max' : Math.max(1, parseInt(rawInstances, 10) || 1);
+const clustered = instances === 'max' || instances > 1;
+
 module.exports = {
   apps: [{
     name: 'studywithpathshala-api',
     script: 'server.js',
-    instances: 'max',
-    exec_mode: 'cluster',
+    instances,
+    exec_mode: clustered ? 'cluster' : 'fork',
     env_file: '.env',
     env: {
       NODE_ENV: 'production',

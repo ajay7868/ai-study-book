@@ -91,7 +91,7 @@ async function createPdfWithEmbeddedFont(text, outputPath, title, author, fontPa
     doc.moveDown(0.8);
     doc.fontSize(14).fillColor('#666').text(`by ${author}`, { align: 'center' });
     doc.moveDown(2);
-    doc.fontSize(9).fillColor('#aaa').text('Available free on StudyWithPathShala', { align: 'center' });
+    doc.fontSize(9).fillColor('#aaa').text('Available free on StudyPathShala', { align: 'center' });
     doc.addPage();
 
     // Content
@@ -125,7 +125,7 @@ async function createPdfWithEmbeddedFont(text, outputPath, title, author, fontPa
 async function getPageCount(pdfPath) {
   const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
   const data = new Uint8Array(fs.readFileSync(pdfPath));
-  const d = await pdfjsLib.getDocument({ data }).promise;
+  const d = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   const c = d.numPages;
   d.destroy();
   return c;

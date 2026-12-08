@@ -29,9 +29,12 @@ beforeAll(async () => {
     });
   }
 
+  // See tests/setup.js: mongodb >= 7.9 needs the os adapter passed in under Jest.
+  const { OPTIONS } = require('mongodb/lib/connection_string');
   await mongoose.connect(mongoUri || mongod.getUri(), {
     serverSelectionTimeoutMS: 10000,
     connectTimeoutMS: 10000,
+    ...('runtimeAdapters' in OPTIONS ? { runtimeAdapters: { os: require('os') } } : {}),
   });
 
   // Minimal seed so tests aren't dependent on external DB state.

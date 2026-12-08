@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import Loader from './components/common/Loader';
 import Navbar from './components/common/Navbar';
 import MobileBottomNav from './components/common/MobileBottomNav';
 import FeedbackWidget from './components/common/FeedbackWidget';
@@ -21,7 +23,9 @@ function App() {
       </a>
       {!hideNavbar && <Navbar />}
       <main id="main-content" className={hideBottomNav ? '' : 'pb-14 md:pb-0'}>
-        <Outlet />
+        <Suspense fallback={<Loader className="min-h-[60vh]" />}>
+          <Outlet />
+        </Suspense>
       </main>
       {!hideBottomNav && <MobileBottomNav />}
       {!hideNavbar && <FeedbackWidget />}

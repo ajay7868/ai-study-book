@@ -50,6 +50,23 @@ const userPreferencesSchema = new mongoose.Schema(
       enum: ['ltr', 'rtl'],
       default: 'ltr',
     },
+    examDate: {
+      type: Date,
+      default: null,
+    },
+    dailyPageTarget: {
+      type: Number,
+      default: null,
+    },
+    savedPageBook: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Book',
+      default: null,
+    },
+    savedPageNumber: {
+      type: Number,
+      default: null,
+    },
   },
   { timestamps: true }
 );

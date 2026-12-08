@@ -81,10 +81,8 @@ const Logo = ({ size = 'default', dark = false }) => {
       </svg>
 
       <div className="flex flex-col leading-tight">
-        <span className={`${s.text} font-extrabold tracking-tight`}>
-          <span className={dark ? 'text-white' : 'text-indigo-600'}>Study</span>
-          <span className={dark ? 'text-white/70 font-light' : 'text-gray-500 font-light'}>With</span>
-          <span className={dark ? 'text-white' : 'text-blue-600'}>PathShala</span>
+        <span className={`${s.text} font-extrabold tracking-tight ${dark ? 'text-white' : 'text-[#1a140f]'}`}>
+          StudyPathShala
         </span>
       </div>
     </div>

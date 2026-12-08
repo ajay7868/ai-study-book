@@ -55,7 +55,7 @@ const PricingPage = () => {
         key: keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount,
         currency,
-        name: 'StudyWithPathShala',
+        name: 'StudyPathShala',
         description: `Subscription: ${planName}`,
         orderId: razorpayOrderId,
         prefill: { contact: user?.phone || '' },
@@ -95,7 +95,7 @@ const PricingPage = () => {
     <div className="max-w-5xl mx-auto px-4 py-12">
       <SEO
         title="Pricing Plans"
-        description="Choose a StudyWithPathShala plan for unlimited access to ebooks, online textbooks, free and paid books, and AI-powered study tools for students."
+        description="Choose a StudyPathShala plan for unlimited access to ebooks, online textbooks, free and paid books, and AI-powered study tools for students."
         keywords={`${DEFAULT_SEO_KEYWORDS}, ebook subscription, online books subscription, student study plan, unlimited books, AI study tools pricing`}
         url="/pricing"
         jsonLd={{
@@ -103,7 +103,7 @@ const PricingPage = () => {
           '@graph': [
             {
               '@type': 'WebPage',
-              name: 'StudyWithPathShala Pricing Plans',
+              name: 'StudyPathShala Pricing Plans',
               description: 'Subscription plans for unlimited ebook reading, online textbooks, and AI-powered study tools.',
             },
             getFaqGraphEntityForPath('/pricing', SITE_URL),

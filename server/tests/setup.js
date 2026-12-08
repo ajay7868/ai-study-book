@@ -24,11 +24,17 @@ const UserUniversity = require('../src/models/UserUniversity');
 
 let mongod;
 
+// mongodb >= 7.9 loads `os` with a dynamic import(), which Jest's CommonJS sandbox
+// rejects; the driver then sends empty handshake metadata and mongod refuses the connection.
+const { OPTIONS: DRIVER_OPTIONS } = require('mongodb/lib/connection_string');
+const runtimeAdapterOptions = 'runtimeAdapters' in DRIVER_OPTIONS ? { runtimeAdapters: { os: require('os') } } : {};
+
 const connectDB = async () => {
   mongod = await MongoMemoryServer.create({ instance: { ip: '127.0.0.1' } });
   await mongoose.connect(mongod.getUri(), {
     serverSelectionTimeoutMS: 10000,
     connectTimeoutMS: 10000,
+    ...runtimeAdapterOptions,
   });
   // Ensure all indexes are built before tests run
   await Promise.all(

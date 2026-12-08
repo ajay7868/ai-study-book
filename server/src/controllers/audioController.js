@@ -7,6 +7,7 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { findBookBySlugOrId } = require('../utils/findBook');
+const objectStorage = require('../services/objectStorageService');
 
 const hasActiveSubscription = async (userId) => {
   const sub = await UserSubscription.findOne({
@@ -51,6 +52,11 @@ const streamAudio = asyncHandler(async (req, res) => {
     throw new ApiError(403, 'Invalid audio file path');
   }
   if (!fs.existsSync(audioPath)) {
+    // Audio that lives only in object storage: S3 serves Range requests itself.
+    if (objectStorage.s3Enabled) {
+      const key = path.relative(baseDir, audioPath).split(path.sep).join('/');
+      if (await objectStorage.exists(key)) return res.redirect(302, await objectStorage.getSignedReadUrl(key, 300));
+    }
     throw new ApiError(404, 'Audio file not found on server');
   }
 

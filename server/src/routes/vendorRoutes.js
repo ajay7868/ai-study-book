@@ -13,6 +13,7 @@ const { vendorAuth } = require('../middleware/vendorMiddleware');
 const { bookUpload, validateFileContent } = require('../middleware/uploadMiddleware');
 const { authLimiter, otpLimiter } = require('../middleware/rateLimiter');
 const { validateObjectId } = require('../middleware/validate');
+const { addPyqTag } = require('../controllers/pyqController');
 
 // Public - Email login
 router.post('/register', authLimiter, register);
@@ -30,6 +31,7 @@ router.get('/payouts', vendorAuth, getPayouts);
 
 // Vendor book management
 router.get('/books', vendorAuth, getMyBooks);
+router.post('/books/:id/pyq', vendorAuth, validateObjectId('id'), addPyqTag);
 router.post('/books', vendorAuth, bookUpload, validateFileContent, uploadBook);
 router.put('/books/:id', vendorAuth, bookUpload, validateFileContent, updateMyBook);
 router.delete('/books/:id', vendorAuth, deleteMyBook);

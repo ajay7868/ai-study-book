@@ -16,14 +16,19 @@ const sanitizeForPrompt = (str) => {
   return str.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 2000);
 };
 
-const getModel = (modelName = process.env.GEMINI_MODEL || DEFAULT_MODEL) => {
-  // Re-check on every call if not yet initialized (allows adding key after server start)
-  if (modelCache.has(modelName)) return modelCache.get(modelName);
+const isPlaceholderKey = (value) => {
+  if (!value || typeof value !== 'string') return true;
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  return /^(your_|change_me|placeholder|<.*>)/i.test(trimmed);
+};
 
+const getModel = (modelName = process.env.GEMINI_MODEL || DEFAULT_MODEL) => {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key' || apiKey.trim() === '') {
+  if (isPlaceholderKey(apiKey)) {
     return null;
   }
+  if (modelCache.has(modelName)) return modelCache.get(modelName);
 
   genAI = new GoogleGenerativeAI(apiKey);
   const createdModel = genAI.getGenerativeModel({ model: modelName });
@@ -47,6 +52,7 @@ const getTransientRetryConfig = () => ({
 const getErrorStatusCode = (err) => err?.statusCode || err?.status || err?.response?.status || null;
 
 const isTransientAiError = (err) => {
+  if (err?.isNotConfigured) return false;
   const statusCode = getErrorStatusCode(err);
   if (statusCode === 429 || statusCode === 503 || statusCode === 502 || statusCode === 504) return true;
 
@@ -67,6 +73,12 @@ const isTransientAiError = (err) => {
   ].some((snippet) => message.includes(snippet));
 };
 
+const toAiNotConfiguredError = () => {
+  const err = new ApiError(503, 'AI study assistant is not configured. Set GEMINI_API_KEY to enable AI features.');
+  err.isNotConfigured = true;
+  return err;
+};
+
 const toUserSafeAiUnavailableError = () => {
   const err = new ApiError(503, 'AI service is temporarily busy. Please try again in a moment.');
   err.isAiTransient = true;
@@ -75,7 +87,7 @@ const toUserSafeAiUnavailableError = () => {
 
 const generateFromModel = async (modelName, prompt) => {
   const ai = getModel(modelName);
-  if (!ai) throw new Error('AI service not configured. Set GEMINI_API_KEY in .env');
+  if (!ai) throw toAiNotConfiguredError();
   const result = await ai.generateContent(prompt);
   return result.response.text();
 };

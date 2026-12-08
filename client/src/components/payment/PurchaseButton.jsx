@@ -34,7 +34,7 @@ const PurchaseButton = ({ book, couponCode = '', priceOverride, onPurchaseSucces
         key: keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount,
         currency,
-        name: 'StudyWithPathShala',
+        name: 'StudyPathShala',
         description: `Purchase: ${book.title}`,
         orderId: razorpayOrderId,
         prefill: {

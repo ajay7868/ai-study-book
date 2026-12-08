@@ -178,7 +178,6 @@ const getCommunityLeaderboard = asyncHandler(async (req, res) => {
       $project: {
         _id: 1,
         name: { $ifNull: ['$name', 'Anonymous'] },
-        phone: 1,
         earnedBadges: 1,
         contributionScore: {
           $add: [

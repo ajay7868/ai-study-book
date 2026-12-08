@@ -38,6 +38,7 @@ const VendorDashboardPage = () => {
   const [orders, setOrders] = useState([]);
   const [revenueData, setRevenueData] = useState([]);
   const [uniStats, setUniStats] = useState(null);
+  const [readingProof, setReadingProof] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const vendor = useMemo(() => {
@@ -61,6 +62,7 @@ const VendorDashboardPage = () => {
 
         setStats(dashRes.data.data.stats);
         setOrders(dashRes.data.data.recentOrders || []);
+        setReadingProof(dashRes.data.data.readingProof || []);
         setRevenueData(revRes.data.data.revenue || []);
 
         if (uniRes) {
@@ -187,6 +189,47 @@ const VendorDashboardPage = () => {
           <span className="font-black text-emerald-700">{100 - (stats?.commissionRate || 30)}%</span> net share of every transaction.
         </p>
       </div>
+
+      <section className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">
+        <h2 className="font-bold text-gray-900 text-sm uppercase tracking-wider">Reading proof</h2>
+        <p className="text-xs text-gray-500 mt-1">Buyers and how far they read. Counts only.</p>
+        {readingProof.length === 0 ? (
+          <p className="text-sm text-gray-500 mt-4">No books yet.</p>
+        ) : (
+          <div className="overflow-x-auto mt-4">
+            <table className="w-full text-sm min-w-[720px]">
+              <thead>
+                <tr className="text-left text-gray-500">
+                  <th className="py-2 pr-3">Book</th>
+                  <th className="py-2 pr-3">Bought</th>
+                  <th className="py-2 pr-3">25%</th>
+                  <th className="py-2 pr-3">50%</th>
+                  <th className="py-2 pr-3">100%</th>
+                  <th className="py-2 pr-3">Most doubts</th>
+                  <th className="py-2">Most bookmarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {readingProof.map((book) => (
+                  <tr key={book.bookId} className="border-t border-gray-100">
+                    <td className="py-2 pr-3 font-medium text-gray-900">{book.title}</td>
+                    <td className="py-2 pr-3">{book.bought}</td>
+                    <td className="py-2 pr-3">{book.reached25}</td>
+                    <td className="py-2 pr-3">{book.reached50}</td>
+                    <td className="py-2 pr-3">{book.reached100}</td>
+                    <td className="py-2 pr-3">
+                      {(book.topDoubtPages || []).map((row) => `p.${row.pageNumber} (${row.count})`).join(', ') || '—'}
+                    </td>
+                    <td className="py-2">
+                      {(book.topBookmarkPages || []).map((row) => `p.${row.pageNumber} (${row.count})`).join(', ') || '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {/* REVENUE CHART & RECENT SALES SPLIT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -50,7 +50,7 @@ const getFlashcards = asyncHandler(async (req, res) => {
 // @route   GET /api/flashcards/:id
 const getFlashcard = asyncHandler(async (req, res) => {
   const flashcard = await Flashcard.findById(req.params.id)
-    .populate('user', 'name phone')
+    .populate('user', 'name')
     .populate('book', 'title slug');
 
   if (!flashcard) {
@@ -191,7 +191,7 @@ const getSharedFlashcardsLibrary = asyncHandler(async (req, res) => {
 
   const [flashcards, total] = await Promise.all([
     Flashcard.find(filter)
-      .populate('user', 'name phone')
+      .populate('user', 'name')
       .populate('book', 'title slug')
       .sort(sortObj)
       .skip((pageNum - 1) * limitNum)

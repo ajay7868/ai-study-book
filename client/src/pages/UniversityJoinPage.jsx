@@ -29,7 +29,7 @@ const UniversityJoinPage = () => {
     <div className="max-w-md mx-auto px-4 py-8 sm:py-12">
       <SEO
         title="Join University"
-        description="Join your university on StudyWithPathShala with an invite code to access private ebooks, textbooks, course books, notes, and study materials."
+        description="Join your university on StudyPathShala with an invite code to access private ebooks, textbooks, course books, notes, and study materials."
         url="/join-university"
         robots="noindex, follow"
       />

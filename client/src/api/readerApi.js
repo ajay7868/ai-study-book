@@ -20,4 +20,7 @@ export const getPageImage = (bookId, pageNum, dpr = getClampedReaderDpr()) => {
 
 export const getOfflineManifest = (bookId) => api.get(`/reader/${bookId}/offline-manifest`);
 export const searchInsideBook = (bookId, q, limit = 10) => api.get(`/reader/${bookId}/search`, { params: { q, limit } });
+export const getBookChapters = (bookId) => api.get(`/reader/${bookId}/chapters`);
 export const getPageTextContent = (bookId, pageNum) => api.get(`/reader/${bookId}/page/${pageNum}/text`);
+export const getPageTextLayer = (bookId, pageNum) => api.get(`/reader/${bookId}/page/${pageNum}/text-layer`);
+export const getPagePyq = (bookId, pageNum) => api.get(`/reader/${bookId}/page/${pageNum}/pyq`);

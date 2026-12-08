@@ -86,8 +86,8 @@ const BookBrowsePage = () => {
       ? 'Free Books Online'
       : 'Browse Books Online';
   const pageDescription = selectedCategory
-    ? `Browse ${selectedCategory.name} ebooks and books online on StudyWithPathShala. Find textbooks, notes, free books, and study material with AI-powered reading tools.`
-    : 'Browse ebooks, free books, paid books, textbooks, notes, and study materials on StudyWithPathShala, an AI-powered online book platform for students.';
+    ? `Browse ${selectedCategory.name} ebooks and books online on StudyPathShala. Find textbooks, notes, free books, and study material with AI-powered reading tools.`
+    : 'Browse ebooks, free books, paid books, textbooks, notes, and study materials on StudyPathShala, an AI-powered online book platform for students.';
   const canonicalUrl = selectedCategory
     ? `/books?category=${selectedCategory.slug || selectedCategory._id}`
     : isFree

@@ -63,13 +63,24 @@ const PurchaseHistoryPage = () => {
                 </div>
               </div>
               <div className="flex items-center justify-between sm:justify-end gap-4">
+                <span className="text-sm font-semibold capitalize text-gray-700">
+                  {order.paymentState || order.status}
+                </span>
                 <span className="font-semibold text-gray-900">{formatPrice(order.amount)}</span>
                 <Link
-                  to={`/read/${order.book?.slug || order.book?._id}`}
-                  className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700"
+                  to={`/purchases/${order._id}`}
+                  className="px-4 py-2 border border-gray-300 text-gray-800 text-sm font-medium rounded-lg hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                 >
-                  Read
+                  Order status
                 </Link>
+                {order.paymentState === 'paid' || order.status === 'paid' ? (
+                  <Link
+                    to={`/read/${order.book?.slug || order.book?._id}`}
+                    className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                  >
+                    Read
+                  </Link>
+                ) : null}
               </div>
             </div>
           ))}

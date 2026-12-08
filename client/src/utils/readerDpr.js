@@ -1,5 +1,5 @@
 /** Keep in sync with server `PDF_RENDER_QUERY_DPR_MAX` (constants.js). */
-export const READER_DPR_MAX = 2.25;
+export const READER_DPR_MAX = 1;
 
 export function getClampedReaderDpr() {
   if (typeof window === 'undefined') return 1;

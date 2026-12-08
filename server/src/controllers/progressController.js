@@ -5,12 +5,14 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { awardPoints } = require('../services/loyaltyService');
+const { updateStreak } = require('./gamificationController');
+const { enqueueRevision, clearOpenForPage } = require('../services/revisionQueue');
 
 // @desc    Save/update reading progress
 // @route   PUT /api/progress/:bookId
 const saveProgress = asyncHandler(async (req, res) => {
   const { bookId } = req.params;
-  const { pageNumber } = req.body;
+  const pageNumber = Number(req.body.pageNumber);
 
   if (!pageNumber || pageNumber < 1) {
     throw new ApiError(400, 'Valid page number is required');
@@ -23,16 +25,55 @@ const saveProgress = asyncHandler(async (req, res) => {
 
   const isCompleted = pageNumber >= book.totalPages;
 
-  const progress = await ReadingProgress.findOneAndUpdate(
-    { user: req.user.id, book: bookId },
-    {
+  const existing = await ReadingProgress.findOne({ user: req.user.id, book: book._id });
+  if (existing && existing.lastPageRead !== pageNumber) {
+    await enqueueRevision({
+      userId: req.user.id,
+      bookId: book._id,
+      pageNumber: existing.lastPageRead,
+      reason: 'unfinished',
+      text: 'Left unfinished',
+    });
+    await clearOpenForPage({
+      userId: req.user.id,
+      bookId: book._id,
+      pageNumber,
+    });
+  }
+
+  const update = {
+    $set: {
       lastPageRead: pageNumber,
       isCompleted,
       lastReadAt: new Date(),
-      $max: { totalPagesRead: pageNumber },
     },
-    { upsert: true, returnDocument: 'after', runValidators: true }
-  );
+    $addToSet: { pagesVisited: pageNumber },
+  };
+  let progress;
+  try {
+    progress = await ReadingProgress.findOneAndUpdate(
+      { user: req.user.id, book: bookId },
+      update,
+      { upsert: true, returnDocument: 'after', runValidators: true }
+    );
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    progress = await ReadingProgress.findOneAndUpdate(
+      { user: req.user.id, book: bookId },
+      update,
+      { returnDocument: 'after', runValidators: true }
+    );
+  }
+
+  const pagesRead = (progress.pagesVisited || []).length;
+  if (progress.totalPagesRead !== pagesRead) {
+    progress.totalPagesRead = pagesRead;
+    await progress.save();
+  }
+
+  try {
+    await updateStreak(req.user.id);
+  } catch { /* streak must not block the save */ }
 
   // Auto-update reading challenges when a book is completed
   if (isCompleted) {

@@ -19,7 +19,7 @@ const envBool = (key, fallback = false) => {
 module.exports = {
 
   // ── Branding ──────────────────────────────────────────────
-  APP_NAME: env('APP_NAME', 'StudyWithPathShala'),
+  APP_NAME: env('APP_NAME', 'StudyPathShala'),
   APP_DOMAIN: env('APP_DOMAIN', 'studypathshala.com'),
 
   // ── File Uploads ──────────────────────────────────────────
@@ -36,6 +36,17 @@ module.exports = {
   STORAGE_SECRET_ACCESS_KEY: env('STORAGE_SECRET_ACCESS_KEY', ''),
   STORAGE_CDN_BASE_URL: env('STORAGE_CDN_BASE_URL', ''), // Optional CDN origin for signed/public URLs
   STORAGE_SIGNED_URL_TTL_SEC: envInt('STORAGE_SIGNED_URL_TTL_SEC', 300),
+
+  // ── EPUB / TXT → PDF conversion at upload ─────────────────
+  BOOK_CONVERT: {
+    TIMEOUT_MS: envInt('BOOK_CONVERT_TIMEOUT_MS', 180000),
+    MAX_PAGES: envInt('BOOK_CONVERT_MAX_PAGES', 5000),
+    // Extra TTF/OTF fallback fonts (comma separated) for scripts the bundled Noto fonts lack.
+    FONT_PATHS: env('BOOK_FONT_PATHS', '')
+      .split(',')
+      .map((p) => p.trim())
+      .filter(Boolean),
+  },
 
   // ── OTP ───────────────────────────────────────────────────
   OTP_EXPIRY_MINUTES: envInt('OTP_EXPIRY_MINUTES', 5),
@@ -109,20 +120,20 @@ module.exports = {
   },
 
   // ── PDF Rendering ─────────────────────────────────────────
-  // Higher = sharper text (larger PNGs / more RAM). Typical 2–3. Capped to avoid OOM on huge pages.
+  // Modest bitmap size so one small server can render a page without OOM.
   PDF_RENDER_SCALE: (() => {
     const raw = parseFloat(process.env.PDF_RENDER_SCALE);
-    if (!Number.isFinite(raw) || raw <= 0) return 3.25;
-    return Math.min(Math.max(raw, 1), 5);
+    const value = Number.isFinite(raw) && raw > 0 ? raw : 2;
+    return Math.min(Math.max(value, 1), 2);
   })(),
-  // Cap for (PDF_RENDER_SCALE × client dpr) to limit canvas size / RAM on huge PDF pages.
   PDF_RENDER_MAX_EFFECTIVE_SCALE: (() => {
     const raw = parseFloat(process.env.PDF_RENDER_MAX_EFFECTIVE_SCALE);
-    if (!Number.isFinite(raw) || raw < 4) return 7.5;
-    return Math.min(raw, 12);
+    const value = Number.isFinite(raw) && raw > 0 ? raw : 2;
+    return Math.min(Math.max(value, 1), 2);
   })(),
-  // Max `dpr` query value accepted from the reader client (keep in sync with client).
-  PDF_RENDER_QUERY_DPR_MAX: 2.25,
+  // Client dpr is ignored above 1. Keep in sync with client `READER_DPR_MAX`.
+  PDF_RENDER_QUERY_DPR_MAX: 1,
+  PDF_RENDER_CONCURRENCY: 2,
   // Output format and quality tunables for server-side fallback page derivatives.
   PDF_RENDER_DEFAULT_FORMAT: env('PDF_RENDER_DEFAULT_FORMAT', 'webp'), // png | webp | jpeg
   PDF_RENDER_WEBP_QUALITY: envInt('PDF_RENDER_WEBP_QUALITY', 88),

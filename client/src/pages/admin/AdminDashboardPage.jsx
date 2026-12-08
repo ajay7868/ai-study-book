@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import { getDashboardStats } from '../../api/adminApi';
 import { formatPrice, formatDate } from '../../utils/formatters';
 import Loader from '../../components/common/Loader';

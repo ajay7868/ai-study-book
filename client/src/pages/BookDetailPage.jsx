@@ -15,6 +15,7 @@ import SEO from '../components/common/SEO';
 import ShareButton from '../components/books/ShareButton';
 import OfflineDownloadButton from '../components/reader/OfflineDownloadButton';
 import { validateCoupon } from '../api/couponApi';
+import { getProgress } from '../api/progressApi';
 import { buildAbsoluteUrl, DEFAULT_SEO_KEYWORDS, getBookPath, getCategoryPath, getPlainTextExcerpt } from '../utils/seo';
 import toast from 'react-hot-toast';
 import {
@@ -59,6 +60,7 @@ const BookDetailPage = () => {
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('about');
+  const [continuePage, setContinuePage] = useState(0);
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
@@ -93,6 +95,23 @@ const BookDetailPage = () => {
     setAppliedCoupon(null);
   }, [book?._id]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !book?._id) {
+      setContinuePage(0);
+      return undefined;
+    }
+    let cancelled = false;
+    getProgress(book._id)
+      .then((res) => {
+        const page = Number(res.data?.data?.progress?.lastPageRead) || 0;
+        if (!cancelled) setContinuePage(page > 0 ? page : 0);
+      })
+      .catch(() => {
+        if (!cancelled) setContinuePage(0);
+      });
+    return () => { cancelled = true; };
+  }, [isAuthenticated, book?._id]);
+
   if (loading) return <Loader />;
   if (!book) return null;
 
@@ -102,7 +121,7 @@ const BookDetailPage = () => {
   const bookPath = getBookPath(book);
   const readPath = `/read/${book.slug || book._id}`;
   const seoDescription = getPlainTextExcerpt(
-    book.description || `Read ${book.title} by ${book.author} on StudyWithPathShala with online preview, reviews, and study tools.`
+    book.description || `Read ${book.title} by ${book.author} on StudyPathShala with online preview, reviews, and study tools.`
   );
 
   const handleApplyCoupon = async () => {
@@ -147,11 +166,22 @@ const BookDetailPage = () => {
       );
     }
 
+    if (continuePage > 0) {
+      return (
+        <Link
+          to={`${readPath}?page=${continuePage}`}
+          className="flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-md shadow-indigo-200 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+        >
+          <FiBookOpen /> Continue
+        </Link>
+      );
+    }
+
     if (canRead) {
       return (
         <Link
           to={readPath}
-          className="flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-md shadow-indigo-200 hover:-translate-y-0.5"
+          className="flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3.5 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-all shadow-md shadow-indigo-200 hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
         >
           <FiBookOpen /> Read Now
         </Link>

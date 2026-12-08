@@ -167,7 +167,7 @@ function generateCover(title, author, category, outputPath) {
   ctx.fillStyle = palette.accent;
   ctx.font = '10px Helvetica';
   ctx.globalAlpha = 0.7;
-  ctx.fillText('StudyWithPathShala', width / 2, height - 41);
+  ctx.fillText('StudyPathShala', width / 2, height - 41);
   ctx.globalAlpha = 1;
 
   const buffer = canvas.toBuffer('image/png');
@@ -251,7 +251,7 @@ async function getPageCount(pdfPath) {
   try {
     const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
     const data = new Uint8Array(fs.readFileSync(pdfPath));
-    const doc = await pdfjsLib.getDocument({ data }).promise;
+    const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
     const count = doc.numPages;
     doc.destroy();
     return count;

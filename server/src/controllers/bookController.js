@@ -1,5 +1,3 @@
-const path = require('path');
-const fs = require('fs');
 const mongoose = require('mongoose');
 const Book = require('../models/Book');
 const Category = require('../models/Category');
@@ -10,10 +8,15 @@ const ApiResponse = require('../utils/ApiResponse');
 const asyncHandler = require('../utils/asyncHandler');
 const { getPageCount, clearRenderCache } = require('../services/pdfService');
 const { scheduleBookTextIndex } = require('../services/bookTextIndexService');
-const { schedulePdfSync } = require('../services/bookAssetService');
+const {
+  storeUploadedBookFiles,
+  commitUploadedBookFiles,
+  deletePdfFiles,
+  deleteCoverFiles,
+} = require('../services/bookAssetService');
+const { cleanupDeletedBook } = require('../services/bookCleanupService');
 const { findBookBySlugOrId } = require('../utils/findBook');
-
-const UPLOAD_DIR = process.env.UPLOAD_DIR || './uploads';
+const { cleanupUploadedFiles } = require('../middleware/uploadMiddleware');
 
 // @desc    Get all books (with pagination, search, filter)
 // @route   GET /api/books
@@ -48,8 +51,11 @@ const getBooks = asyncHandler(async (req, res) => {
   if (isFree !== undefined) {
     filter.isFree = isFree === 'true';
   }
-  if (search) {
-    filter.$text = { $search: search };
+  if (search && String(search).trim()) {
+    // Quote the whole query so hyphenated text is one phrase. Unquoted $text ORs
+    // tokens, so "zzzz-no-such-book-audit" matched any book whose title contains "book".
+    const phrase = String(search).trim().replace(/"/g, '');
+    if (phrase) filter.$text = { $search: `"${phrase}"` };
   }
 
   const [books, total] = await Promise.all([
@@ -141,32 +147,52 @@ const createBook = asyncHandler(async (req, res) => {
   const { title, author, description, category, isFree, price, previewPages } = req.body;
 
   if (!req.files || !req.files.pdfFile) {
-    throw new ApiError(400, 'PDF file is required');
+    cleanupUploadedFiles(req.files);
+    throw new ApiError(400, 'Book file (PDF, EPUB, or TXT) is required');
+  }
+
+  if (!title || !String(title).trim() || !author || !String(author).trim() || !category) {
+    cleanupUploadedFiles(req.files);
+    throw new ApiError(400, 'Title, author, and category are required');
   }
 
   const pdfFile = req.files.pdfFile[0];
   const coverImage = req.files.coverImage ? req.files.coverImage[0] : null;
 
-  // Get page count from PDF
-  const totalPages = await getPageCount(pdfFile.path);
+  let totalPages;
+  try {
+    totalPages = await getPageCount(pdfFile.path);
+  } catch {
+    cleanupUploadedFiles(req.files);
+    throw new ApiError(400, 'Failed to process PDF. Ensure it is a valid, uncorrupted PDF file.');
+  }
 
-  const book = await Book.create({
-    title,
-    author,
-    description,
-    category,
-    pdfFile: pdfFile.path,
-    coverImage: coverImage ? `covers/${coverImage.filename}` : '',
-    totalPages,
-    previewPages: previewPages || 5,
-    isFree: isFree === 'true',
-    price: isFree === 'true' ? 0 : parseInt(price) || 0,
-    pdfVersion: 1,
-  });
+  const bookId = new mongoose.Types.ObjectId();
+  let book;
+  try {
+    const stored = await storeUploadedBookFiles(req, { bookId, pdfFile, coverImage });
+    book = await Book.create({
+      _id: bookId,
+      title,
+      author,
+      description,
+      category,
+      ...stored,
+      coverImage: stored.coverImage || '',
+      totalPages,
+      previewPages: previewPages || 5,
+      isFree: isFree === 'true',
+      price: isFree === 'true' ? 0 : parseInt(price) || 0,
+      pdfVersion: 1,
+    });
+  } catch (err) {
+    cleanupUploadedFiles(req.files);
+    throw err;
+  }
+  commitUploadedBookFiles(req);
 
   await book.populate('category', 'name slug');
   scheduleBookTextIndex(book._id, { force: true });
-  schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
 
   res.status(201).json(new ApiResponse(201, { book }, 'Book created successfully'));
 });
@@ -177,6 +203,7 @@ const updateBook = asyncHandler(async (req, res) => {
   const book = await Book.findById(req.params.id);
 
   if (!book) {
+    cleanupUploadedFiles(req.files);
     throw new ApiError(404, 'Book not found');
   }
 
@@ -193,40 +220,51 @@ const updateBook = asyncHandler(async (req, res) => {
   if (previewPages !== undefined) book.previewPages = parseInt(previewPages) || 5;
   if (isPublished !== undefined) book.isPublished = isPublished === 'true';
 
-  // Handle PDF replacement
-  if (req.files && req.files.pdfFile) {
-    // Delete old PDF
-    if (fs.existsSync(book.pdfFile)) {
-      fs.unlinkSync(book.pdfFile);
+  const newPdf = req.files?.pdfFile?.[0] || null;
+  const newCover = req.files?.coverImage?.[0] || null;
+  let newPageCount;
+  if (newPdf) {
+    try {
+      newPageCount = await getPageCount(newPdf.path);
+    } catch {
+      cleanupUploadedFiles(req.files);
+      throw new ApiError(400, 'Failed to process replacement PDF. Ensure it is a valid, uncorrupted PDF file.');
     }
-    // Clear cached renders
-    clearRenderCache(book._id);
-
-    const pdfFile = req.files.pdfFile[0];
-    book.pdfFile = pdfFile.path;
-    book.totalPages = await getPageCount(pdfFile.path);
-    book.pdfVersion = Math.max(1, parseInt(book.pdfVersion || 1, 10)) + 1;
-    book.pdfStorageKey = '';
   }
 
-  // Handle cover replacement
-  if (req.files && req.files.coverImage) {
-    // Delete old cover
-    if (book.coverImage) {
-      const oldCoverPath = path.join(UPLOAD_DIR, book.coverImage);
-      if (fs.existsSync(oldCoverPath)) {
-        fs.unlinkSync(oldCoverPath);
-      }
+  const oldPdf = { pdfFile: book.pdfFile, pdfStorageKey: book.pdfStorageKey };
+  const oldCover = book.coverImage;
+  const nextVersion = Math.max(1, parseInt(book.pdfVersion || 1, 10)) + 1;
+  if (newPdf || newCover) {
+    const stored = await storeUploadedBookFiles(req, {
+      bookId: book._id,
+      version: nextVersion,
+      pdfFile: newPdf,
+      coverImage: newCover,
+    });
+    if (newPdf) {
+      book.pdfFile = stored.pdfFile;
+      book.pdfStorageKey = stored.pdfStorageKey;
+      book.sourceFormat = stored.sourceFormat;
+      book.totalPages = newPageCount;
+      book.pdfVersion = nextVersion;
+      book.chapters = [];
+      book.chaptersReady = false;
     }
-    book.coverImage = `covers/${req.files.coverImage[0].filename}`;
+    if (newCover) book.coverImage = stored.coverImage;
   }
 
   await book.save();
-  await book.populate('category', 'name slug');
-  if (req.files && req.files.pdfFile) {
-    scheduleBookTextIndex(book._id, { force: true });
-    schedulePdfSync(book._id, book.pdfFile, book.pdfVersion);
+  commitUploadedBookFiles(req);
+  // Old files go only after the new ones are saved.
+  if (newPdf) {
+    await deletePdfFiles(oldPdf);
+    clearRenderCache(book._id);
   }
+  if (newCover && oldCover && oldCover !== book.coverImage) await deleteCoverFiles(oldCover);
+
+  await book.populate('category', 'name slug');
+  if (newPdf) scheduleBookTextIndex(book._id, { force: true });
 
   res.status(200).json(new ApiResponse(200, { book }, 'Book updated'));
 });
@@ -240,26 +278,8 @@ const deleteBook = asyncHandler(async (req, res) => {
     throw new ApiError(404, 'Book not found');
   }
 
-  // Delete PDF file
-  if (fs.existsSync(book.pdfFile)) {
-    fs.unlinkSync(book.pdfFile);
-  }
-
-  // Delete cover image
-  if (book.coverImage) {
-    const coverPath = path.join(UPLOAD_DIR, book.coverImage);
-    if (fs.existsSync(coverPath)) {
-      fs.unlinkSync(coverPath);
-    }
-  }
-
-  // Clear cached renders
-  clearRenderCache(book._id);
-
-  // Remove from favorites
-  await Favorite.deleteMany({ book: book._id });
-
   await Book.findByIdAndDelete(req.params.id);
+  await cleanupDeletedBook(book);
 
   res.status(200).json(new ApiResponse(200, null, 'Book deleted'));
 });

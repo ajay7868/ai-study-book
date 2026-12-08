@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const { comparePasswordWithLegacy } = require('../utils/passwordCompare');
 
 const adminSchema = new mongoose.Schema(
   {
@@ -41,7 +42,7 @@ adminSchema.pre('save', async function () {
 
 // Compare password method
 adminSchema.methods.comparePassword = async function (candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
+  return comparePasswordWithLegacy(candidatePassword, this.password);
 };
 
 module.exports = mongoose.model('Admin', adminSchema);

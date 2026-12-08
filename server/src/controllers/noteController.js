@@ -206,7 +206,7 @@ const getSharedNotesLibrary = asyncHandler(async (req, res) => {
 
   const [notes, total] = await Promise.all([
     Note.find(filter)
-      .populate('user', 'name phone')
+      .populate('user', 'name')
       .populate('book', 'title slug')
       .sort(sortObj)
       .skip((pageNum - 1) * limitNum)

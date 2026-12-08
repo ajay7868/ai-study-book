@@ -9,16 +9,16 @@ export const SEO_SITE_URL_DEFAULT = 'https://studypathshala.com';
 /** @type {Record<string, PublicSeoEntry>} */
 export const PUBLIC_SEO_BY_PATH = {
   '/': {
-    title: 'StudyWithPathShala - Read Books Online | AI Ebook Platform for Students',
+    title: 'StudyPathShala - Read Books Online | AI Ebook Platform for Students',
     description:
-      'StudyWithPathShala is an AI-powered ebook platform and online book library for students. Read ebooks, textbooks, free books, notes, and study materials with highlights, quizzes, flashcards, and an AI study assistant.',
+      'StudyPathShala is an AI-powered ebook platform and online book library for students. Read ebooks, textbooks, free books, notes, and study materials with highlights, quizzes, flashcards, and an AI study assistant.',
     keywords:
-      'ebook platform, best book platform, AI book platform, online ebook reader, StudyWithPathShala, student ebook platform',
+      'ebook platform, best book platform, AI book platform, online ebook reader, StudyPathShala, student ebook platform',
     faq: [
       {
-        question: 'What is StudyWithPathShala?',
+        question: 'What is StudyPathShala?',
         answer:
-          'StudyWithPathShala is an online book and ebook platform for students. You can read textbooks, notes, and study materials in the browser with AI-powered study tools like highlights, notes, quizzes, and summaries.',
+          'StudyPathShala is an online book and ebook platform for students. You can read textbooks, notes, and study materials in the browser with AI-powered study tools like highlights, notes, quizzes, and summaries.',
       },
       {
         question: 'Can I read ebooks for free?',
@@ -33,14 +33,14 @@ export const PUBLIC_SEO_BY_PATH = {
     ],
   },
   '/books': {
-    title: 'Browse Books Online | Ebooks & Textbooks | StudyWithPathShala',
+    title: 'Browse Books Online | Ebooks & Textbooks | StudyPathShala',
     description:
-      'Browse ebooks, free books, paid books, textbooks, notes, and study materials on StudyWithPathShala. Search by title, author, category, or mood and read in your browser.',
+      'Browse ebooks, free books, paid books, textbooks, notes, and study materials on StudyPathShala. Search by title, author, category, or mood and read in your browser.',
     keywords:
-      'browse ebooks online, online textbook library, free ebooks, AI book search, StudyWithPathShala',
+      'browse ebooks online, online textbook library, free ebooks, AI book search, StudyPathShala',
     faq: [
       {
-        question: 'How do I find books on StudyWithPathShala?',
+        question: 'How do I find books on StudyPathShala?',
         answer:
           'Use the search bar, filter by category or free/paid, or try AI mood search when logged in. Each book has a dedicated page with preview, reviews, and purchase options.',
       },
@@ -52,10 +52,10 @@ export const PUBLIC_SEO_BY_PATH = {
     ],
   },
   '/pricing': {
-    title: 'Pricing Plans | StudyWithPathShala Subscriptions',
+    title: 'Pricing Plans | StudyPathShala Subscriptions',
     description:
-      'Choose a StudyWithPathShala plan for unlimited access to ebooks, online textbooks, free and paid books, and AI-powered study tools for students.',
-    keywords: 'ebook subscription, online books subscription, StudyWithPathShala pricing, unlimited books',
+      'Choose a StudyPathShala plan for unlimited access to ebooks, online textbooks, free and paid books, and AI-powered study tools for students.',
+    keywords: 'ebook subscription, online books subscription, StudyPathShala pricing, unlimited books',
     faq: [
       {
         question: 'What do subscription plans include?',
@@ -70,11 +70,11 @@ export const PUBLIC_SEO_BY_PATH = {
     ],
   },
   '/sell-books': {
-    title: 'Sell Books Online | Vendor Onboarding | StudyWithPathShala',
+    title: 'Sell Books Online | Vendor Onboarding | StudyPathShala',
     description:
-      'Sell ebooks, textbooks, notes, and study materials online with StudyWithPathShala. Authors, publishers, and vendors can onboard and reach students through an AI-powered book platform.',
+      'Sell ebooks, textbooks, notes, and study materials online with StudyPathShala. Authors, publishers, and vendors can onboard and reach students through an AI-powered book platform.',
     keywords:
-      'sell books online, vendor onboarding, publisher platform, author platform, upload ebooks, StudyWithPathShala',
+      'sell books online, vendor onboarding, publisher platform, author platform, upload ebooks, StudyPathShala',
     faq: [
       {
         question: 'Who can register as a vendor?',
@@ -89,11 +89,11 @@ export const PUBLIC_SEO_BY_PATH = {
     ],
   },
   '/university-onboarding': {
-    title: 'University Ebook Platform Onboarding | StudyWithPathShala',
+    title: 'University Ebook Platform Onboarding | StudyPathShala',
     description:
-      'Onboard your university or institution on StudyWithPathShala to share private ebooks, textbooks, course books, notes, and AI-powered study materials with enrolled students.',
+      'Onboard your university or institution on StudyPathShala to share private ebooks, textbooks, course books, notes, and AI-powered study materials with enrolled students.',
     keywords:
-      'university ebook platform, university onboarding, institution LMS books, private course materials, StudyWithPathShala',
+      'university ebook platform, university onboarding, institution LMS books, private course materials, StudyPathShala',
     faq: [
       {
         question: 'How do universities onboard?',
@@ -175,7 +175,7 @@ export function buildHomePageJsonLd(siteUrl = SEO_SITE_URL_DEFAULT) {
   const publicGraph = buildPublicPageJsonLd('/', siteUrl)?.['@graph'] || [];
   const webSite = {
     '@type': 'WebSite',
-    name: 'StudyWithPathShala',
+    name: 'StudyPathShala',
     url: base,
     description: meta?.description || PUBLIC_SEO_BY_PATH['/'].description,
     potentialAction: {

@@ -118,6 +118,8 @@ class OfflineManager {
     tryPaths.push(`${base}?dpr=2&fmt=webp`);
     tryPaths.push(`${base}?dpr=2&fmt=png`);
     tryPaths.push(`${base}?dpr=2`);
+    tryPaths.push(`${base}?dpr=1&fmt=webp`);
+    tryPaths.push(`${base}?dpr=1&fmt=png`);
     tryPaths.push(base);
 
     for (const p of tryPaths) {
@@ -125,6 +127,22 @@ class OfflineManager {
       if (response) return response.blob();
     }
     return null;
+  }
+
+  /**
+   * Drop one cached page. Leaves any other pages of that book in place.
+   */
+  async removeCachedPage(bookId, pageNum) {
+    const cacheName = `${CACHE_PREFIX}${bookId}`;
+    if (!(await caches.has(cacheName))) return;
+    const cache = await caches.open(cacheName);
+    const suffix = `/page/${pageNum}`;
+    const keys = await cache.keys();
+    await Promise.all(keys.map((request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith(suffix)) return cache.delete(request);
+      return null;
+    }));
   }
 
   /**

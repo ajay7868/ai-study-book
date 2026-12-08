@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const twilio = require('twilio');
 
 let client = null;
@@ -14,10 +15,14 @@ const getTwilioClient = () => {
 };
 
 const generateOtp = () => {
-  // Temporary: fixed OTP in all environments (including production). Remove or set
-  // OTP_MODE=random when you want real SMS codes only.
-  if (process.env.OTP_MODE === 'random') {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+  if (process.env.NODE_ENV === 'production') {
+    if (String(process.env.OTP_MODE || '').toLowerCase() !== 'random') {
+      throw new Error('OTP_MODE must be random in production');
+    }
+    return crypto.randomInt(100000, 1000000).toString();
+  }
+  if (String(process.env.OTP_MODE || '').toLowerCase() === 'random') {
+    return crypto.randomInt(100000, 1000000).toString();
   }
   return '123456';
 };
@@ -25,8 +30,10 @@ const generateOtp = () => {
 const sendOtpSms = async (phone, otp) => {
   const twilioClient = getTwilioClient();
 
-  // Dev mode: log OTP to console if Twilio is not configured
   if (!twilioClient) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('SMS is not configured');
+    }
     console.log(`\n========================================`);
     console.log(`  DEV MODE - OTP for ${phone}: ${otp}`);
     console.log(`========================================\n`);

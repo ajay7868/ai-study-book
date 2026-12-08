@@ -22,6 +22,8 @@ npm run dev
 - **CI:** GitHub Actions [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — tests + client lint/build on PRs / `main`.
 - **Deploy:** [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — SSH deploy to EC2, build `client/dist`, restart API with PM2.
 - **Post-deploy script:** `scripts/smoke-check.sh` (set `API_BASE` and optional `FRONTEND_URL`).
+- **Book uploads:** PDF, EPUB and UTF-8 TXT. EPUB/TXT are converted to PDF on upload (chapters, EPUB cover, Hindi fonts). See [runbook §8](docs/PRODUCTION_RUNBOOK.md#8-book-formats-pdf-epub-txt).
+- **More than one API process** (`PM2_INSTANCES` > 1) needs `REDIS_URL` and `STORAGE_PROVIDER=s3`. See [runbook §9](docs/PRODUCTION_RUNBOOK.md#9-running-more-than-one-api-process).
 
 ## GitHub
 

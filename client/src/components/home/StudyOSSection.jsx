@@ -38,32 +38,27 @@ const READER_TOOLS = [
 
 export default function StudyOSSection() {
   return (
-    <section className="relative py-12 sm:py-16 bg-white overflow-hidden">
-      <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-slate-950/5 to-transparent pointer-events-none" />
-      <div className="absolute -right-28 top-20 w-72 h-72 bg-indigo-200/40 rounded-full blur-3xl pointer-events-none" />
+    <section className="relative border-t border-slate-200 pt-24 pb-28 sm:pt-28 sm:pb-32 room-paper overflow-visible study-os">
+      <div className="room-floor room-floor-strong" aria-hidden="true" />
 
       <div className="relative max-w-7xl mx-auto px-4">
-        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-8">
-          <div className="max-w-2xl">
-            <span className="inline-block px-3 py-1 bg-indigo-50 text-indigo-600 text-xs font-bold rounded-full mb-3">
-              COMPLETE STUDY OS
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-extrabold text-gray-900 leading-tight">
-              Everything students need, packed into one focused workspace.
-            </h2>
-          </div>
-          <p className="text-sm sm:text-base text-gray-600 max-w-md">
+        <div className="max-w-3xl mb-10 lg:mb-14">
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-gray-900 leading-tight">
+            Everything students need, packed into one focused workspace.
+          </h2>
+          <p className="text-sm sm:text-base text-gray-600 mt-3 max-w-xl">
             Less scrolling, less switching apps, more studying. Read, ask, save, revise, and return to your next action.
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
-          <div className="lg:col-span-3 grid gap-4">
+        <div className="room-stage room-stage-deep">
+        <div className="room-plane room-plane-workspace grid lg:grid-cols-12 gap-6 lg:gap-10 items-stretch">
+          <div className="lg:col-span-3 grid gap-4 room-card workspace-side workspace-side-left" style={{ '--room-z': '12px' }}>
             <div className="glass-panel rounded-3xl p-5">
-              <p className="text-xs font-bold text-red-500 mb-3">OLD WAY</p>
+              <p className="text-xs font-bold text-red-700 mb-3">OLD WAY</p>
               {['PDF here', 'Doubts there', 'Notes elsewhere'].map((item) => (
-                <div key={item} className="flex items-center gap-2 text-sm text-gray-500 py-2 border-b border-gray-100 last:border-0">
-                  <FiX className="text-red-400" />
+                  <div key={item} className="flex items-center gap-2 text-sm text-gray-700 py-2 border-b border-gray-100 last:border-0">
+                  <FiX className="text-red-600" />
                   <span>{item}</span>
                 </div>
               ))}
@@ -71,31 +66,30 @@ export default function StudyOSSection() {
 
             <div className="bg-slate-950 text-white rounded-3xl p-5 relative overflow-hidden">
               <div className="absolute -right-8 -top-8 w-24 h-24 bg-indigo-500/30 rounded-full blur-2xl" />
-              <p className="relative text-xs font-bold text-indigo-200 mb-3">PATHSHALA WAY</p>
+              <p className="relative text-xs font-bold text-indigo-100 mb-3">PATHSHALA WAY</p>
               {STUDY_STEPS.map(({ label, detail, icon: Icon }, index) => (
                 <div key={label} className="relative flex gap-3 py-2.5">
                   <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                    <Icon className="text-indigo-200" />
+                    <Icon className="text-indigo-100" />
                   </div>
                   <div>
                     <p className="text-sm font-bold">{index + 1}. {label}</p>
-                    <p className="text-xs text-white/45">{detail}</p>
+                    <p className="text-xs text-slate-200">{detail}</p>
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="h-full bg-slate-950 rounded-[2rem] p-4 sm:p-5 shadow-2xl relative overflow-hidden">
-              <div className="absolute inset-0 grid-overlay opacity-30" />
+          <div className="lg:col-span-6 room-card workspace-slab" style={{ '--room-z': '68px' }}>
+            <div className="reader-stage h-full bg-slate-950 rounded-[2rem] p-4 sm:p-5 relative overflow-hidden">
               <div className="relative flex items-center justify-between mb-4">
                 <div className="flex gap-2">
                   <span className="w-3 h-3 rounded-full bg-red-400" />
                   <span className="w-3 h-3 rounded-full bg-amber-400" />
                   <span className="w-3 h-3 rounded-full bg-emerald-400" />
                 </div>
-                <span className="text-[10px] text-white/40 font-bold tracking-widest uppercase">Smart Reader Preview</span>
+                <span className="text-xs text-slate-200 font-bold">Smart Reader</span>
               </div>
 
               <div className="relative grid sm:grid-cols-[1.1fr_0.9fr] gap-4">
@@ -105,17 +99,13 @@ export default function StudyOSSection() {
                       <FiBookOpen className="text-white" />
                     </div>
                     <div>
-                      <p className="text-xs text-gray-400 font-bold">Chapter 04</p>
+                      <p className="text-xs text-gray-600 font-bold">Chapter 04</p>
                       <h3 className="font-bold text-gray-900">Important Concepts</h3>
                     </div>
                   </div>
-                  <div className="space-y-3">
-                    <div className="h-3 bg-gray-200 rounded-full" />
-                    <div className="h-3 bg-gray-200 rounded-full w-11/12" />
-                    <div className="h-3 bg-indigo-200 rounded-full w-4/5" />
-                    <div className="h-3 bg-gray-200 rounded-full" />
-                    <div className="h-3 bg-gray-200 rounded-full w-9/12" />
-                  </div>
+                  <p className="text-sm text-gray-800 leading-relaxed">
+                    A force changes motion. Mass resists that change, and acceleration is how fast velocity grows.
+                  </p>
                   <div className="mt-6 p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
                     <p className="text-xs font-bold text-indigo-700 mb-1">AI Summary</p>
                     <p className="text-sm text-gray-700">Key idea, exam angle, and revision points from this page.</p>
@@ -130,17 +120,17 @@ export default function StudyOSSection() {
                       </div>
                       <div>
                         <p className="text-sm font-bold text-white">{label}</p>
-                        <p className="text-[11px] text-white/40">On this page</p>
+                        <p className="text-xs text-slate-200">On this page</p>
                       </div>
                     </div>
                   ))}
                   <div className="col-span-2 sm:col-span-1 glass-panel-dark rounded-2xl p-4">
-                    <div className="flex items-center justify-between text-xs text-white/45 mb-2">
+                    <div className="flex items-center justify-between text-xs text-slate-200 mb-2">
                       <span>Progress</span>
                       <span>68%</span>
                     </div>
                     <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                      <div className="h-full w-2/3 bg-gradient-to-r from-indigo-400 to-cyan-400 rounded-full progress-glow" />
+                      <div className="h-full w-2/3 bg-indigo-400 rounded-full" />
                     </div>
                   </div>
                 </div>
@@ -148,7 +138,7 @@ export default function StudyOSSection() {
             </div>
           </div>
 
-          <div className="lg:col-span-3 grid gap-4">
+          <div className="lg:col-span-3 grid gap-4 room-card workspace-side workspace-side-right" style={{ '--room-z': '40px' }}>
             <div className="glass-panel rounded-3xl p-5">
               <div className="flex items-center gap-2 mb-4">
                 <FiCheckCircle className="text-emerald-500" />
@@ -158,7 +148,7 @@ export default function StudyOSSection() {
                 {TOOL_GROUPS.map((group) => (
                   <div key={group.join('-')} className="flex flex-wrap gap-1.5">
                     {group.map((item) => (
-                      <span key={item} className="px-2.5 py-1 bg-white border border-gray-200 rounded-full text-[11px] font-semibold text-gray-600">
+                      <span key={item} className="px-2.5 py-1 bg-slate-100 border border-slate-400 rounded-full text-xs font-semibold text-slate-800">
                         {item}
                       </span>
                     ))}
@@ -170,7 +160,7 @@ export default function StudyOSSection() {
             <div className="bg-gradient-to-br from-indigo-600 to-violet-700 rounded-3xl p-5 text-white">
               <FiTrendingUp className="text-2xl mb-3" />
               <h3 className="font-extrabold text-lg mb-2">Start small. Build momentum.</h3>
-              <p className="text-sm text-white/70 mb-4">Open a free book, read one page, and let AI convert it into revision material.</p>
+              <p className="text-sm text-slate-100 mb-4">Open a free book, read one page, and let AI convert it into revision material.</p>
               <div className="grid gap-2">
                 <Link to="/books?isFree=true" className="inline-flex items-center justify-center gap-2 px-4 py-3 bg-white text-indigo-700 rounded-xl font-bold text-sm">
                   Free books <FiUnlock />
@@ -181,6 +171,7 @@ export default function StudyOSSection() {
               </div>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </section>

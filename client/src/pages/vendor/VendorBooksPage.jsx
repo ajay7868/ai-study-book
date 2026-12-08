@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { getVendorBooks, deleteVendorBook } from '../../api/vendorApi';
+import { getVendorBooks, deleteVendorBook, tagVendorPyq } from '../../api/vendorApi';
+import PyqTagForm from '../../components/books/PyqTagForm';
 import { getUniversityBooks, deleteUniversityBook, setBookVisibility } from '../../api/universityApi';
 import { formatPrice } from '../../utils/formatters';
 import Loader from '../../components/common/Loader';
@@ -94,7 +95,10 @@ const VendorBooksPage = () => {
             <tbody className="divide-y divide-gray-100">
               {books.map((book) => (
                 <tr key={book._id} className="hover:bg-gray-50">
-                  <td className="px-4 py-3 font-medium text-gray-900">{book.title}</td>
+                  <td className="px-4 py-3 font-medium text-gray-900">
+                    {book.title}
+                    <PyqTagForm bookId={book._id} onTag={tagVendorPyq} />
+                  </td>
                   <td className="px-4 py-3">{book.isFree ? <span className="text-green-600">Free</span> : formatPrice(book.price)}</td>
                   <td className="px-4 py-3 text-gray-600">{book.totalPages}</td>
                   {isUniversity && (

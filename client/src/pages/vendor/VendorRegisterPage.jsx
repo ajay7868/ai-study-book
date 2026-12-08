@@ -27,8 +27,8 @@ const VendorRegisterPage = () => {
     ? 'University Ebook Platform Onboarding'
     : 'Sell Books Online - Vendor Onboarding';
   const seoDescription = isUniversityOnboarding
-    ? 'Onboard your university or institution on StudyWithPathShala to share private ebooks, textbooks, course books, notes, and AI-powered study materials with students.'
-    : 'Sell ebooks, textbooks, notes, and study materials online with StudyWithPathShala. Authors, publishers, vendors, and institutions can onboard and reach students through an AI-powered book platform.';
+    ? 'Onboard your university or institution on StudyPathShala to share private ebooks, textbooks, course books, notes, and AI-powered study materials with students.'
+    : 'Sell ebooks, textbooks, notes, and study materials online with StudyPathShala. Authors, publishers, vendors, and institutions can onboard and reach students through an AI-powered book platform.';
   const seoUrl = isUniversityOnboarding ? '/university-onboarding' : '/sell-books';
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });

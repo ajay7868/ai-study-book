@@ -16,6 +16,7 @@ export const getVendorBooks = (params) => api.get('/vendor/books', { params });
 export const uploadVendorBook = (formData) => api.post('/vendor/books', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 export const updateVendorBook = (id, formData) => api.put(`/vendor/books/${id}`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
 export const deleteVendorBook = (id) => api.delete(`/vendor/books/${id}`);
+export const tagVendorPyq = (id, data) => api.post(`/vendor/books/${id}/pyq`, data);
 
 // Dashboard
 export const getVendorDashboard = () => api.get('/vendor/dashboard');

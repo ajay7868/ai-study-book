@@ -38,6 +38,7 @@ const getBadges = asyncHandler(async (req, res) => {
 });
 
 // @desc    Update streak (called internally after reading session)
+// shortcut: the day boundary is the server clock. Set the EC2 timezone to Asia/Kolkata.
 const updateStreak = async (userId) => {
   const user = await User.findById(userId);
   if (!user) return;

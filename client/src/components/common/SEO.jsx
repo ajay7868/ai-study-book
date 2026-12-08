@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { buildAbsoluteUrl, DEFAULT_SEO_KEYWORDS } from '../../utils/seo';
 
 const SEO = ({
-  title = 'StudyWithPathShala',
-  description = 'StudyWithPathShala is an AI-powered ebook and online book platform for students to read ebooks, textbooks, notes, and study materials with smart learning tools.',
+  title = 'StudyPathShala',
+  description = 'StudyPathShala is an AI-powered ebook and online book platform for students to read ebooks, textbooks, notes, and study materials with smart learning tools.',
   keywords = DEFAULT_SEO_KEYWORDS,
   ogImage = '/og-image.png',
   ogType = 'website',
@@ -13,11 +13,11 @@ const SEO = ({
 }) => {
   const trimmed = String(title).trim();
   const fullTitle =
-    title === 'StudyWithPathShala'
-      ? 'StudyWithPathShala - Read Books Online | Free & Paid Books for Students'
-      : trimmed.endsWith('StudyWithPathShala')
+    title === 'StudyPathShala'
+      ? 'StudyPathShala - Read Books Online | Free & Paid Books for Students'
+      : trimmed.endsWith('StudyPathShala')
         ? trimmed
-        : `${trimmed} | StudyWithPathShala`;
+        : `${trimmed} | StudyPathShala`;
   const canonicalUrl = buildAbsoluteUrl(url || window.location.pathname + window.location.search);
   const imageUrl = buildAbsoluteUrl(ogImage);
 
@@ -39,7 +39,7 @@ const SEO = ({
 
     setMeta('description', description);
     setMeta('keywords', keywords);
-    setMeta('author', 'StudyWithPathShala');
+    setMeta('author', 'StudyPathShala');
     setMeta('robots', robots);
 
     // Open Graph
@@ -48,7 +48,7 @@ const SEO = ({
     setMeta('og:type', ogType, true);
     setMeta('og:url', canonicalUrl, true);
     setMeta('og:image', imageUrl, true);
-    setMeta('og:site_name', 'StudyWithPathShala', true);
+    setMeta('og:site_name', 'StudyPathShala', true);
     setMeta('og:locale', 'en_IN', true);
 
     // Twitter Card

@@ -1,5 +1,7 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
-import { getPageImage, searchInsideBook } from '../../api/readerApi';
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, Suspense } from 'react';
+import { getPageImage, searchInsideBook, getOfflineManifest, getBookChapters, getPageTextLayer, getPagePyq } from '../../api/readerApi';
+import { getRevisionQueue, clearRevision, saveOfflinePage } from '../../api/revisionApi';
+import toast from 'react-hot-toast';
 import { saveProgress } from '../../api/progressApi';
 import { startSession, endSession, sendHeartbeat } from '../../api/analyticsApi';
 import { useAuth } from '../../context/AuthContext';
@@ -8,7 +10,6 @@ import { attachSecurityListeners, detachSecurityListeners } from '../../utils/di
 import ReaderControls from './ReaderControls';
 import StudySidebar from './StudySidebar';
 import HighlightOverlay from './HighlightOverlay';
-import AiPanel from './AiPanel';
 import ThemeSettingsPanel from './ThemeSettingsPanel';
 import ReadingEstimator from './ReadingEstimator';
 import DictionaryPanel from './DictionaryPanel';
@@ -21,8 +22,12 @@ import useReadingSpeed from '../../hooks/useReadingSpeed';
 import useTts from '../../hooks/useTts';
 import offlineManager from '../../utils/offlineManager';
 import { getClampedReaderDpr } from '../../utils/readerDpr';
+import lazyWithRetry from '../../utils/lazyWithRetry';
 import { useOffline } from '../../context/OfflineContext';
 import { FiBookmark, FiEdit3, FiCpu, FiSettings, FiBook, FiVolume2, FiSearch } from 'react-icons/fi';
+
+const SAVED_PAGE_KEY = 'swps-saved-page';
+const AiPanel = lazyWithRetry(() => import('./AiPanel'));
 
 const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) => {
   /** Page bitmap: `<img>` so the compositor scales one PNG (avoids canvas copy + extra blur). */
@@ -33,13 +38,22 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const controlsHideTimerRef = useRef(null);
   const hadNativeFullscreenRef = useRef(false);
   const [currentPage, setCurrentPage] = useState(initialPage);
+  const [revisionItem, setRevisionItem] = useState(null);
+  const [savingPage, setSavingPage] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const zoomRef = useRef(1);
+  const pinchRef = useRef(null);
+  const [chapters, setChapters] = useState([]);
+  const [pyq, setPyq] = useState(null);
+  const [textItems, setTextItems] = useState([]);
+  const [pageBox, setPageBox] = useState({ w: 0, h: 0 });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [highlightMode, setHighlightMode] = useState(false);
   const [highlightColor, setHighlightColor] = useState('yellow');
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
+  const [aiPanelMounted, setAiPanelMounted] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [dictionaryOpen, setDictionaryOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -64,6 +78,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   const { isAuthenticated } = useAuth();
 
   const { totalPages, accessiblePages, hasFullAccess, textDirection } = readerInfo;
+  zoomRef.current = zoom;
   const isRtl = textDirection === 'rtl';
   const { getEstimate, recordPageView } = useReadingSpeed(bookId, isAuthenticated);
 
@@ -131,6 +146,10 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     return () => detachSecurityListeners();
   }, []);
 
+  useEffect(() => {
+    if (aiPanelOpen) setAiPanelMounted(true);
+  }, [aiPanelOpen]);
+
   // Reading session tracking
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -178,6 +197,59 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   }, []);
 
   useEffect(() => {
+    if (!isAuthenticated || !bookId) return undefined;
+    let cancelled = false;
+    getRevisionQueue({ bookId, pageNumber: currentPage })
+      .then((res) => {
+        if (!cancelled) setRevisionItem(res.data?.data?.items?.[0] || null);
+      })
+      .catch(() => {
+        if (!cancelled) setRevisionItem(null);
+      });
+    return () => { cancelled = true; };
+  }, [isAuthenticated, bookId, currentPage]);
+
+  const markRevised = async () => {
+    if (!revisionItem) return;
+    try {
+      await clearRevision(revisionItem.id);
+      setRevisionItem(null);
+    } catch {
+      toast.error('Could not mark this page revised');
+    }
+  };
+
+  const saveThisPage = useCallback(async () => {
+    if (savingPage) return;
+    setSavingPage(true);
+    try {
+      await saveOfflinePage(bookId, currentPage);
+      if ('caches' in window) {
+        try {
+          const previous = JSON.parse(localStorage.getItem(SAVED_PAGE_KEY) || 'null');
+          if (previous?.bookId && (previous.bookId !== bookId || previous.pageNumber !== currentPage)) {
+            await offlineManager.removeCachedPage(previous.bookId, previous.pageNumber);
+          }
+          const manifestRes = await getOfflineManifest(bookId);
+          const manifest = manifestRes.data.data;
+          const pages = (manifest.pages || []).filter((page) => page.page === currentPage);
+          if (!pages.length) throw new Error('Page is not available to save');
+          await offlineManager.downloadBook(bookId, { ...manifest, pages });
+          localStorage.setItem(SAVED_PAGE_KEY, JSON.stringify({ bookId, pageNumber: currentPage }));
+        } catch {
+          toast.error('Page saved on your account, but the image could not be cached');
+          return;
+        }
+      }
+      toast.success('Saved this page');
+    } catch {
+      toast.error('Could not save this page');
+    } finally {
+      setSavingPage(false);
+    }
+  }, [bookId, currentPage, savingPage]);
+
+  useEffect(() => {
     return () => {
       if (controlsHideTimerRef.current) clearTimeout(controlsHideTimerRef.current);
     };
@@ -187,6 +259,67 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     const sync = () => setReaderDpr(getClampedReaderDpr());
     window.addEventListener('resize', sync);
     return () => window.removeEventListener('resize', sync);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getBookChapters(bookId)
+      .then((res) => {
+        if (!cancelled) setChapters(res.data?.data?.chapters || []);
+      })
+      .catch(() => {
+        if (!cancelled) setChapters([]);
+      });
+    return () => { cancelled = true; };
+  }, [bookId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPyq(null);
+    getPagePyq(bookId, currentPage)
+      .then((res) => {
+        if (!cancelled) setPyq(res.data?.data || null);
+      })
+      .catch(() => {
+        if (!cancelled) setPyq(null);
+      });
+    return () => { cancelled = true; };
+  }, [bookId, currentPage]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTextItems([]);
+    getPageTextLayer(bookId, currentPage)
+      .then((res) => {
+        if (!cancelled) setTextItems(res.data?.data?.items || []);
+      })
+      .catch(() => {
+        if (!cancelled) setTextItems([]);
+      });
+    return () => { cancelled = true; };
+  }, [bookId, currentPage]);
+
+  useLayoutEffect(() => {
+    const img = pageImgRef.current;
+    if (!img) return undefined;
+    const measure = () => setPageBox({ w: img.clientWidth, h: img.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [currentPage, zoom, loading]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+    const onWheel = (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const delta = event.deltaY < 0 ? 0.1 : -0.1;
+      setZoom((value) => Math.min(2, Math.max(0.5, Math.round((value + delta) * 100) / 100)));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
   useEffect(() => {
@@ -243,7 +376,10 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         setError('This book has no pages. The PDF may be invalid or processing failed—try re-uploading.');
         return;
       }
-      if (pageNum < 1 || pageNum > totalPages) return;
+      if (!Number.isFinite(pageNum) || pageNum < 1 || pageNum > totalPages) {
+        setError(`Enter a page from 1 to ${totalPages}`);
+        return;
+      }
 
       if (!hasFullAccess && pageNum > accessiblePages) {
         onPurchaseRequired?.();
@@ -388,6 +524,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     const handleKeyDown = (e) => {
       const nextKey = isRtl ? 'ArrowLeft' : 'ArrowRight';
       const prevKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+      if (e.target.closest('input, textarea, select')) return;
       if (e.key === nextKey || e.key === 'ArrowDown') {
         e.preventDefault();
         loadPage(currentPage + 1);
@@ -403,10 +540,28 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
   // Touch swipe (disabled when highlight mode is active)
   const touchStart = useRef({ x: 0, y: 0 });
   const handleTouchStart = (e) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchRef.current = { dist: Math.hypot(dx, dy), zoom: zoomRef.current };
+      return;
+    }
+    pinchRef.current = null;
     if (highlightMode) return;
     touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   };
+  const handleTouchMove = (e) => {
+    if (e.touches.length !== 2 || !pinchRef.current?.dist) return;
+    const dx = e.touches[0].clientX - e.touches[1].clientX;
+    const dy = e.touches[0].clientY - e.touches[1].clientY;
+    const next = pinchRef.current.zoom * (Math.hypot(dx, dy) / pinchRef.current.dist);
+    setZoom(Math.min(2, Math.max(0.5, next)));
+  };
   const handleTouchEnd = (e) => {
+    if (pinchRef.current) {
+      if (e.touches.length < 2) pinchRef.current = null;
+      return;
+    }
     if (highlightMode) return;
     const deltaX = e.changedTouches[0].clientX - touchStart.current.x;
     const deltaY = e.changedTouches[0].clientY - touchStart.current.y;
@@ -520,6 +675,15 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
     return (
       <>
         <OfflineDownloadButton bookId={bookId} />
+        <button
+          type="button"
+          onClick={saveThisPage}
+          disabled={savingPage}
+          aria-label="Save this page"
+          className="min-h-[44px] px-2 text-xs font-semibold text-white rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
+        >
+          {savingPage ? 'Saving…' : 'Save this page'}
+        </button>
         {highlightMode && (
           <div className="flex items-center gap-1 ml-1 pl-2 border-l border-gray-700">
             {['yellow', 'green', 'blue', 'pink', 'orange'].map((c) => (
@@ -547,7 +711,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         )}
       </>
     );
-  }, [bookId, highlightColor, highlightMode, isAuthenticated]);
+  }, [bookId, highlightColor, highlightMode, isAuthenticated, saveThisPage, savingPage]);
 
   const mobileNavItems = useMemo(() => {
     return [
@@ -641,10 +805,12 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
       >
         <ReaderControls
           currentPage={currentPage}
-          totalPages={hasFullAccess ? totalPages : accessiblePages}
+          totalPages={totalPages}
           zoom={zoom}
           onPageChange={loadPage}
           onZoomChange={setZoom}
+          chapters={chapters}
+          onChapterJump={loadPage}
           onToggleFullscreen={toggleImmersive}
           isFullscreen={isImmersive}
           isRtl={isRtl}
@@ -668,11 +834,42 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         </button>
       )}
 
+      {pyq?.count > 0 && (
+        <div className="relative z-30 mx-auto w-full max-w-3xl px-3 pb-2">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            Asked {pyq.count} times in recent years
+          </p>
+          <ul className="mt-1 text-sm text-slate-700 dark:text-slate-200">
+            {pyq.labels.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {revisionItem && (
+        <div className="relative z-30 mx-auto w-full max-w-3xl px-3 pb-2">
+          <div className="rounded-xl border border-amber-700/30 bg-amber-50 px-3 py-2 text-amber-950">
+            <p className="text-sm font-semibold">Revise this page</p>
+            <p className="text-sm mt-1">{revisionItem.text}</p>
+            <button
+              type="button"
+              onClick={markRevised}
+              className="mt-2 min-h-[44px] px-3 rounded-lg bg-amber-900 text-amber-50 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-950"
+              aria-label="Mark revised"
+            >
+              Mark revised
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         ref={containerRef}
         className={`relative flex-1 flex items-center justify-center w-full overflow-auto ${isImmersive ? 'pt-0 pb-[max(64px,calc(56px+env(safe-area-inset-bottom)))] min-h-0' : 'pt-1 pb-24 min-h-[40vh]'
           }`}
         onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onClick={handleReaderSurfaceClick}
       >
@@ -708,7 +905,7 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
           <div className="relative inline-flex items-center justify-center mx-auto shadow-xl sm:shadow-2xl border border-slate-300/60 dark:border-slate-800/40 rounded-xl overflow-hidden bg-white dark:bg-slate-900">
             <img
               ref={pageImgRef}
-              alt=""
+              alt={`Page ${currentPage}`}
               draggable={false}
               className={`max-w-full w-auto h-auto block mx-auto select-none transition-opacity duration-200 ${loading ? 'opacity-40' : 'opacity-100'}`}
               style={{
@@ -718,11 +915,30 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
                   : 'calc(100vh - 100px)',
                 imageRendering: 'high-quality',
               }}
-              aria-label={`Page ${currentPage} of ${hasFullAccess ? totalPages : accessiblePages}`}
-              role="presentation"
               onContextMenu={(e) => e.preventDefault()}
               onDragStart={(e) => e.preventDefault()}
             />
+            {textItems.length > 0 && pageBox.h > 0 && (
+              <div
+                className="reader-text-layer absolute inset-0 z-[3]"
+                style={{ pointerEvents: highlightMode ? 'none' : 'auto' }}
+              >
+                {textItems.map((item, index) => (
+                  <span
+                    key={`${item.x}-${item.y}-${index}`}
+                    style={{
+                      left: `${item.x * 100}%`,
+                      top: `${item.y * 100}%`,
+                      width: `${item.w * 100}%`,
+                      height: `${item.h * 100}%`,
+                      fontSize: `${Math.max(item.h * pageBox.h, 1)}px`,
+                    }}
+                  >
+                    {item.str}
+                  </span>
+                ))}
+              </div>
+            )}
             {isAuthenticated && (
               <HighlightOverlay
                 bookId={bookId}
@@ -780,14 +996,16 @@ const PdfReader = ({ bookId, readerInfo, initialPage = 1, onPurchaseRequired }) 
         onClose={() => setSettingsOpen(false)}
       />
 
-      {/* AI Study Assistant */}
-      {isAuthenticated && (
-        <AiPanel
-          bookId={bookId}
-          currentPage={currentPage}
-          isOpen={aiPanelOpen}
-          onClose={() => setAiPanelOpen(false)}
-        />
+      {/* AI Study Assistant — fetched on first open, then kept mounted to preserve chat */}
+      {isAuthenticated && (aiPanelOpen || aiPanelMounted) && (
+        <Suspense fallback={null}>
+          <AiPanel
+            bookId={bookId}
+            currentPage={currentPage}
+            isOpen={aiPanelOpen}
+            onClose={() => setAiPanelOpen(false)}
+          />
+        </Suspense>
       )}
 
       {/* TTS Controls */}

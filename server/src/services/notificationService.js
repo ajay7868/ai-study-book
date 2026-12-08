@@ -36,19 +36,19 @@ const sendSms = async (phone, message) => {
 
 // Vendor notifications
 const notifyVendorApproved = (phone, name) =>
-  sendSms(phone, `Hi ${name}! Your StudyWithPathShala vendor account has been approved. Login at studypathshala.com/vendor/login to start uploading books and earning!`);
+  sendSms(phone, `Hi ${name}! Your StudyPathShala vendor account has been approved. Login at studypathshala.com/vendor/login to start uploading books and earning!`);
 
 const notifyVendorRejected = (phone, name, reason) =>
-  sendSms(phone, `Hi ${name}, your StudyWithPathShala vendor application was not approved. Reason: ${reason}. You can contact support for more details.`);
+  sendSms(phone, `Hi ${name}, your StudyPathShala vendor application was not approved. Reason: ${reason}. You can contact support for more details.`);
 
 const notifyVendorSuspended = (phone, name) =>
-  sendSms(phone, `Hi ${name}, your StudyWithPathShala vendor account has been suspended. All your books have been unpublished. Contact support for assistance.`);
+  sendSms(phone, `Hi ${name}, your StudyPathShala vendor account has been suspended. All your books have been unpublished. Contact support for assistance.`);
 
 const notifyVendorBookApproved = (phone, bookTitle) =>
-  sendSms(phone, `Your book "${bookTitle}" has been approved and is now live on StudyWithPathShala! Students can start reading it now.`);
+  sendSms(phone, `Your book "${bookTitle}" has been approved and is now live on StudyPathShala! Students can start reading it now.`);
 
 const notifyVendorBookRejected = (phone, bookTitle) =>
-  sendSms(phone, `Your book "${bookTitle}" was not approved on StudyWithPathShala. Please check the requirements and try again.`);
+  sendSms(phone, `Your book "${bookTitle}" was not approved on StudyPathShala. Please check the requirements and try again.`);
 
 module.exports = {
   sendSms,

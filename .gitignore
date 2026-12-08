@@ -14,6 +14,7 @@ dist/
 *.log
 server/logs/
 server/uploads/
+server/.tmp-real-books/
 .superpowers/
 .worktrees/
 

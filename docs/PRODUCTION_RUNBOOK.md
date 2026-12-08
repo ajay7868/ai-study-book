@@ -18,6 +18,8 @@ GoDaddy DNS -> EC2 Elastic IP
 - [ ] **CORS**: set `CLIENT_URL=https://studypathshala.com` or your final HTTPS domain.
 - [ ] **OTP**: set `OTP_MODE=random` for production-style random OTPs; leaving it unset uses fixed `123456`.
 - [ ] **Razorpay**: keep test keys until checkout and payment verification are tested end to end.
+- [ ] **Razorpay webhook**: Dashboard → Webhooks → URL `https://<domain>/api/orders/webhook`, events `payment.captured`, `order.paid`, `payment.failed`. Put that webhook's secret (not the key secret) in `RAZORPAY_WEBHOOK_SECRET`. The one URL unlocks books and activates subscriptions when the browser never calls verify.
+- [ ] **Client build env**: [client/production.env.example](../client/production.env.example) lists every `VITE_*` value (all public).
 - [ ] **Log directory**: set `LOG_DIR=./logs` in `server/.env` when PM2 runs as `ubuntu` (cannot create `/var/log/studywithpathshala` without root). The app also auto-falls back to `server/logs` if `LOG_DIR` is not writable.
 
 Minimum production `server/.env` values:
@@ -32,10 +34,16 @@ JWT_SECRET=...
 ENCRYPTION_KEY=...
 HEALTH_SECRET=...
 OTP_MODE=random
+TWILIO_ACCOUNT_SID=AC...
+TWILIO_AUTH_TOKEN=...
+TWILIO_PHONE_NUMBER=+91...
 RAZORPAY_KEY_ID=...
 RAZORPAY_KEY_SECRET=...
+RAZORPAY_WEBHOOK_SECRET=...
 GEMINI_API_KEY=...
 ```
+
+Required on the EC2 server/.env before deploy: OTP_MODE=random, Twilio (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER), and RAZORPAY_WEBHOOK_SECRET.
 
 ## 2) Launch EC2
 
@@ -62,17 +70,18 @@ sudo chown -R ubuntu:ubuntu /var/www/studywithpathshala /var/log/pm2
 Clone and build once:
 
 ```bash
-cd /var/www
-git clone https://github.com/ajay7868/ai-study-book.git studywithpathshala
-cd studywithpathshala
+cd /var/www/studywithpathshala
+git clone https://github.com/ajay7868/ai-study-book.git ai-study-book
+cd ai-study-book
 
 cd client
 npm ci
-printf "VITE_API_URL=/api\nVITE_RAZORPAY_KEY_ID=YOUR_KEY\n" > .env
-npm run build
+cp production.env.example .env.production   # edit VITE_RAZORPAY_KEY_ID etc.
+npm run build:production
 
 cd ../server
 npm ci --omit=dev
+cp production.env.example .env
 nano .env
 pm2 start ecosystem.config.js
 pm2 save
@@ -172,7 +181,7 @@ sudo certbot renew --dry-run
 
 ## 5) GitHub Actions deploy
 
-The deploy workflow **builds the Vite client on the GitHub runner** (enough RAM), uploads `client/dist` to EC2, then SSHs in to `git pull`, `npm ci` in `server/`, and restarts PM2. Small EC2 instances often **OOM-kill** `vite build` (`Killed` with no stack trace); building on Actions avoids that.
+The deploy workflow **builds the Vite client on the GitHub runner** (enough RAM), then runs `scripts/deploy-aws.sh`. That script uploads `client/dist` and the server source to EC2, runs `npm ci --omit=dev` in `server/`, and restarts the one PM2 process. It does not delete `server/uploads/`, `server/logs/`, `server/node_modules/`, or `server/.env`. Small EC2 instances often **OOM-kill** `vite build` (`Killed` with no stack trace); building on Actions avoids that.
 
 Set these repo secrets in **GitHub -> Settings -> Secrets and variables -> Actions**:
 
@@ -189,7 +198,15 @@ PROD_HEALTH_URL=https://studypathshala.com/api/health
 
 `EC2_APP_DIR` must be the **absolute path to the git checkout root** (the folder that contains `client/` and `server/`). The workflow writes built assets to `$EC2_APP_DIR/client/dist`.
 
-Deploy runs on push to `main` or `master`, and can also be started manually from GitHub Actions.
+Deploy runs on push to `main` or `master`, and can also be started manually from GitHub Actions. The workflow runs `npm run deploy:aws`.
+
+From a laptop, the same script is:
+
+```bash
+npm run deploy:aws
+```
+
+Set `EC2_HOST`, `EC2_SSH_KEY_PATH` (a PEM outside this repo), `EC2_APP_DIR`, and `PROD_HEALTH_URL`. `EC2_USER` defaults to `ubuntu`. Optional build vars use the same names as the secrets above: `VITE_API_URL`, `VITE_RAZORPAY_KEY_ID`, `VITE_ADSENSE_CLIENT`. The script refuses to ship if the server `.env` does not already have `OTP_MODE=random`, the Twilio keys, and `RAZORPAY_WEBHOOK_SECRET`. It prints missing key names only.
 
 ### Vite build shows `Killed` (no stack trace)
 
@@ -245,7 +262,46 @@ Manual checks:
 ## 7) Operations
 
 - Logs: `pm2 logs studywithpathshala-api`, `sudo tail -f /var/log/nginx/error.log`.
-- Restart app: `cd /var/www/studywithpathshala/server && pm2 restart studywithpathshala-api --update-env`.
+- Restart app: `cd /var/www/studywithpathshala/ai-study-book/server && pm2 restart studywithpathshala-api --update-env`.
 - Rollback: `git checkout <previous-good-commit>`, rebuild `client`, reinstall `server`, restart PM2.
 - Disk full: clean old logs/builds, archive uploads, or expand EBS.
 - Secret leak: revoke at provider, rotate EC2 `.env` and GitHub Secrets, then restart PM2.
+
+### One-off data steps (run from `server/` on the box, after a backup)
+
+- **Text indexes** (`language` codes like `hi`/`mr` used to break page-text and book inserts): the API rebuilds the `books` and `bookpagetexts` text indexes on startup when their options are outdated. To check or run it deliberately: `npm run db:text-indexes` (check) / `npm run db:text-indexes -- --apply`. `$text` search is unavailable for the seconds each rebuild takes.
+- **Escaped text from before Dec 2026**: the API used to HTML-escape every request field, so older titles, notes, names, etc. may show `&amp;`, `&lt;`, `&#x27;`. `npm run db:unescape-legacy-html` lists affected collections/ids (no values); add `-- --apply` to fix them. Run it **once** (a second run would also decode text users typed literally after the fix). Passwords need nothing: login accepts both the typed and the old escaped form.
+
+## 8) Book formats (PDF, EPUB, TXT)
+
+Admin, vendor, teacher and university uploads accept **PDF**, **EPUB** and **UTF-8 TXT** in the same `pdfFile` field (`MAX_PDF_SIZE` applies to all three). EPUB and TXT are converted to PDF on the server at upload time, so the reader, previews, watermark, search index and AI page text work the same way for every book. The converted PDF is what gets stored; the original EPUB/TXT is not kept. `Book.sourceFormat` records the original format.
+
+- **Chapters**: EPUB chapters come from the table of contents (EPUB 3 nav or EPUB 2 NCX). TXT chapters come from headings like `CHAPTER I`, `PART TWO`, `PROLOGUE` and `अध्याय 1`. Both become PDF outline entries, so the reader's chapter list works.
+- **Cover**: when no cover image is uploaded, the EPUB's cover image is used.
+- **Fonts**: Noto Sans and Noto Sans Devanagari are bundled (Latin, Greek, Cyrillic and Hindi/Marathi). For other scripts (e.g. CJK), install the fonts on the box and list them in `BOOK_FONT_PATHS` (comma-separated `.ttf`/`.otf`/`.ttc` paths). Characters with no font glyph are logged as a warning at upload time.
+- **Rejected with 400**: EPUBs that aren't zip archives, have no `application/epub+zip` mimetype entry, or are DRM-protected; TXT files that aren't valid UTF-8 or contain binary data; anything that would exceed `BOOK_CONVERT_MAX_PAGES` or `BOOK_CONVERT_TIMEOUT_MS`. Partial files are removed.
+- Conversion runs on a worker thread, one at a time per API process. A large novel takes a few seconds.
+
+## 9) Running more than one API process
+
+The default is **one** PM2 process (`PM2_INSTANCES=1`, fork mode). To run more (`PM2_INSTANCES=2`, or `max` for one per CPU, which switches PM2 to cluster mode), or more than one server behind a load balancer, set up **both** of the following first. The API logs a startup warning if either is missing.
+
+1. **Redis** (`REDIS_URL=redis://...`, e.g. ElastiCache or a local `redis-server`). Rate limits and the abuse counter live in Redis, so the limits hold across processes. Without it, each process counts separately, so the effective limit is N times the configured one. If Redis becomes unreachable, the limiters fail open (requests are allowed) rather than returning errors.
+2. **Object storage** (`STORAGE_PROVIDER=s3` plus `STORAGE_BUCKET`, `STORAGE_REGION`, and credentials or an instance role). Book PDFs and covers are uploaded to the bucket before the book record is saved. Any process can serve them: it downloads a PDF into its render cache, or a cover into `uploads/covers/`, the first time it needs one. Page renders are also stored in the bucket. Deleting a book removes its objects, and replacing a book's PDF removes the old PDF object.
+
+Steps:
+
+```bash
+cd /var/www/studywithpathshala/ai-study-book/server
+# in .env: REDIS_URL=..., STORAGE_PROVIDER=s3, STORAGE_BUCKET=..., PM2_INSTANCES=2
+pm2 delete studywithpathshala-api   # exec_mode changes need a fresh start, not a restart
+pm2 start ecosystem.config.js && pm2 save
+pm2 logs studywithpathshala-api --lines 50   # no "[ENV] PM2_INSTANCES=..." warning
+```
+
+Still per process (fine as is, but worth knowing):
+
+- The text index for a newly uploaded book is built by the process that received the upload.
+- Each process has its own render queue and conversion queue (one conversion at a time per process).
+- Book audio files (`audioFile`) are read from local disk first. With S3 they are served through a short-lived signed URL when the local file is missing.
+- PM2 cluster processes write to the same log files (`merge_logs`). Winston file logs (`LOG_DIR`) are shared too.
